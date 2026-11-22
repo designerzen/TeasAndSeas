@@ -60,11 +60,17 @@ export const arrangeSung = (voice, phrase, mood, pace = 1) => {
         }
 
         const layers = [sing(midi, 1)]
-        // the best words get a harmony above and the worst get a shadow below
+        // the best words get a harmony above (and a triad in celebration),
+        // the worst get a shadow below, and sad words sigh in sixths
         if (word.score > 1 && mood.valence > 0.15) {
             layers.push(sing(foldIntoRange(degreeToMidi(mode, note.degree + 2, tonic), low, high + 5), 0.5))
+            if (mood.emotion === 'celebrating' && word.score > 1.8) {
+                layers.push(sing(foldIntoRange(degreeToMidi(mode, note.degree + 4, tonic), low, high + 7), 0.35))
+            }
         } else if (word.trigger) {
             layers.push(sing(midi - 12 >= low - 7 ? midi - 12 : midi - 5, 0.7))
+        } else if (word.score < -1 && mood.valence < -0.4) {
+            layers.push(sing(foldIntoRange(degreeToMidi(mode, note.degree - 2, tonic), low - 5, high), 0.45))
         }
 
         return {

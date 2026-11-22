@@ -4,7 +4,8 @@
 
 import * as Tone from 'tone'
 import { composeBar, composeEnding, keyName, SIXTEENTHS, FEEL_DOOM } from './composer'
-import { TIMBRES } from './timbres'
+import { TIMBRES, ORCHESTRA } from './timbres'
+import { pianoSamples, PIANO_NOTES, PIANO_SAMPLE_RATE } from './piano'
 import snareFile from './assets/snare.wav'
 import kickFile from './assets/kick.wav'
 
@@ -54,6 +55,21 @@ const build = () => {
     const grit = new Tone.Distortion({ distortion: 0.6, wet: 0 }).connect(filter)
     const echo = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.3, wet: 0.2 }).connect(filter)
 
+    // The orchestra shares a hall but bypasses the electronic distortion and
+    // closing filter, so bow detail and piano attacks remain audible in doom.
+    const hall = new Tone.Reverb({ decay: 3.6, preDelay: 0.025, wet: 0.24 }).connect(limiter)
+    const orchestralEQ = new Tone.Filter(6200, 'lowpass').connect(hall)
+    const stringSeat = new Tone.Panner(-0.28).connect(orchestralEQ)
+    const celloSeat = new Tone.Panner(0.2).connect(orchestralEQ)
+    const hornSeat = new Tone.Panner(0.12).connect(orchestralEQ)
+    const pianoSeat = new Tone.Panner(-0.12).connect(orchestralEQ)
+    const pianoBank = Object.fromEntries(PIANO_NOTES.map(midi => {
+        const pcm = pianoSamples(midi)
+        const buffer = Tone.getContext().createBuffer(1, pcm.length, PIANO_SAMPLE_RATE)
+        buffer.copyToChannel(pcm, 0)
+        return [midi, buffer]
+    }))
+
     // THE VOICE : shares the room with the band but not the closing door,
     // as the words still need to be understood
     const voice = new Tone.Gain(1.4)
@@ -63,9 +79,15 @@ const build = () => {
     voice.connect(drive)
     voice.connect(new Tone.PitchShift({ pitch: -12, windowSize: 0.08 }).connect(demon))
 
-    effects = { limiter, reverb, filter, grit, echo, voice, drive, demon }
+    effects = { limiter, reverb, hall, filter, grit, echo, voice, drive, demon }
 
     instruments = {
+        strings: new Tone.PolySynth(Tone.Synth, ORCHESTRA.strings).connect(stringSeat),
+        spiccato: new Tone.PolySynth(Tone.Synth, ORCHESTRA.spiccato).connect(stringSeat),
+        cello: new Tone.PolySynth(Tone.Synth, ORCHESTRA.cello).connect(celloSeat),
+        horns: new Tone.PolySynth(Tone.Synth, ORCHESTRA.horns).connect(hornSeat),
+        piano: new Tone.Sampler({ urls: pianoBank, attack: 0, release: 0.55, volume: -13 }).connect(pianoSeat),
+        timpani: new Tone.PolySynth(Tone.MembraneSynth, ORCHESTRA.timpani).connect(hall),
         // the chords and the arpeggio change their sound with the emotion (see timbres.js)
         pad: new Tone.PolySynth(Tone.Synth, { ...TIMBRES.calm.pad, volume: -20 }).connect(grit),
 
@@ -209,16 +231,21 @@ const dress = emotion => {
         return
     }
     dressed = emotion
-    instruments.pad.set(TIMBRES[emotion].pad)
-    instruments.arp.set(TIMBRES[emotion].arp)
+    const timbre = TIMBRES[emotion]
+    instruments.pad.set(timbre.pad)
+    instruments.arp.set(timbre.arp)
+    timbre.bass && instruments.bass.set(timbre.bass)
+    timbre.you && instruments.you.set(timbre.you)
+    timbre.them && instruments.them.set(timbre.them)
 }
 
 // the mix follows the mood too
 const colour = (current, seconds = 1) => {
-    const { valence, severity } = current
+    const { valence, severity, emotion } = current
     const darkness = Math.max(0, -valence)
     effects.filter.frequency.rampTo(9000 - darkness * 6500 + Math.max(0, valence) * 3000, seconds)
-    effects.reverb.wet.rampTo(0.15 + severity * 0.4, seconds)
+    effects.reverb.wet.rampTo(emotion === 'sad' ? 0.38 : 0.15 + severity * 0.4, seconds)
+    effects.echo.wet.rampTo(emotion === 'frustrated' ? 0.08 : emotion === 'celebrating' ? 0.28 : 0.2, seconds)
     effects.grit.wet.rampTo(current.doom ? 0.6 : severity * 0.3, seconds)
     effects.drive.wet.rampTo(current.doom ? 0.35 : severity * 0.12, seconds)
     effects.demon.gain.rampTo(current.doom ? 0.8 : 0, seconds)
@@ -309,7 +336,7 @@ export const startAudio = async (callbacks = {}) => {
     if (!instruments) {
         build()
         // the drums are samples and the reverb needs to work itself out
-        await Promise.all([Tone.loaded(), effects.reverb.ready]).catch(error => {
+        await Promise.all([Tone.loaded(), effects.reverb.ready, effects.hall.ready]).catch(error => {
             console.warn('Some sounds failed to load', error)
         })
     }
@@ -393,7 +420,8 @@ export const toll = () => {
 
 const silence = () => {
     heldChord = []
-    ;['pad', 'arp', 'you', 'them', 'bell'].forEach(name => instruments[name].releaseAll())
+    ;['pad', 'arp', 'you', 'them', 'bell', 'strings', 'spiccato', 'cello', 'horns', 'piano', 'timpani']
+        .forEach(name => instruments[name].releaseAll())
     instruments.bass.triggerRelease()
 }
 
@@ -438,12 +466,12 @@ export const playEnding = overall => new Promise(resolve => {
     const ending = composeEnding(overall)
     const sixteenth = 60 / ending.bpm / 4
     const isBad = overall.balance < -0.2
-    dress(isBad ? 'doom' : overall.balance < 0.2 ? 'uncertain' : 'happy')
+    dress(ending.emotion)
     const start = Tone.now() + 0.1
     colour({ valence: Math.max(-1, Math.min(1, overall.balance * 1.6)), severity: isBad ? 0.8 : 0, doom: isBad }, 0.2)
     ending.events.forEach(event => play(event, start + event.at * sixteenth, sixteenth, false))
     const seconds = ending.bars * SIXTEENTHS * sixteenth
-    setTimeout(resolve, (seconds + 1.5) * 1000)
+    setTimeout(resolve, (seconds + 3.6) * 1000)
 })
 
 // 0 to 1 from the volume slider

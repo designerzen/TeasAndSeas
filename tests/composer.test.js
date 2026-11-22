@@ -1,7 +1,11 @@
 import { readFileSync } from 'fs'
 import { describe, expect, test } from 'vitest'
 import { analyse } from '../src/analyser'
-import { composeBar, composeMelody, composeEnding, modeFor, tempoFor, blendMood, MODES, FEEL_DOOM } from '../src/composer'
+import {
+    composeBar, composeMelody, composeEnding, modeFor, tempoFor, blendMood,
+    musicForm, nextMusicCells, developMotif, complementaryNotes,
+    motifShape, motifSimilarity, restateMotif, MODES, FEEL_DOOM
+} from '../src/composer'
 import { createMidi, arrange } from '../src/midi'
 
 const preset = name => readFileSync(new URL(`../src/presets/${name}.txt`, import.meta.url), 'utf8')
@@ -140,6 +144,88 @@ describe('composer', () => {
         expect(good.events.some(event => event.track === 'bell')).toBe(false)
         expect(bad.events.filter(event => event.track === 'bell').length).toBeGreaterThan(2)
     })
+
+    test('four-bar sections cycle through statement, development, contrast and return', () => {
+        const roles = [0, 8, 16, 24].map(bar => musicForm(bar).role)
+        expect(roles).toEqual(['statement', 'development', 'contrast', 'return'])
+        expect(musicForm(24).recall).toBe(true)
+        expect(musicForm(16).counterLimit).toBe(3)
+        expect(musicForm(0, true).counterLimit).toBe(0)
+    })
+
+    test('melody leaps recover by step, sad phrases sigh down and uncertain ones avoid the tonic', () => {
+        const [bright] = analyse('You will receive a full refund and complete compensation immediately.').phrases
+        const brightMelody = composeMelody({ ...bright, emotion: 'celebrating' })
+        expect(brightMelody[brightMelody.length - 1].degree).toBe(0)
+
+        const [sad] = analyse('You remain responsible for all losses and expenses incurred.').phrases
+        const sadMelody = composeMelody({ ...sad, valence: -0.6, emotion: 'sad' })
+        expect(sadMelody[0].degree).toBeGreaterThan(sadMelody[sadMelody.length - 1].degree)
+
+        const [uncertain] = analyse('Terms may be reviewed from time to time by notice.').phrases
+        const uncertainMelody = composeMelody({ ...uncertain, valence: -0.25, emotion: 'uncertain' })
+        expect(uncertainMelody.every(note => note.degree !== 0)).toBe(true)
+        expect(uncertainMelody[uncertainMelody.length - 1].degree).toBe(3)
+    })
+
+    test('sad and uncertain chords lean on mid-bar suspensions and cadences resolve on the fourth bar', () => {
+        const sad = blendMood(null, mood(-0.6))
+        const sadPad = composeBar({ bar: 1, mood: sad }).events.filter(event => event.track === 'pad')
+        const sigh = sadPad.find(event => event.at === 0 && event.length === 8)
+        const resolved = sadPad.find(event => event.at === 8 && event.length === 8)
+        expect(sigh).toBeDefined()
+        expect(resolved).toBeDefined()
+        expect(sigh.midi).toBeGreaterThan(resolved.midi)
+
+        const uncertain = blendMood(null, mood(-0.25))
+        const uncertainPad = composeBar({ bar: 1, mood: uncertain }).events.filter(event => event.track === 'pad')
+        expect(uncertainPad.some(event => event.at === 0 && event.length === 8)).toBe(true)
+        expect(uncertainPad.some(event => event.at === 8 && event.length === 8)).toBe(true)
+    })
+
+    test('contextual countermelodies stay clear of lead attacks and close intervals', () => {
+        const lead = [{ midi: 74, at: 0, length: 4 }, { midi: 76, at: 8, length: 4 }]
+        const candidates = [
+            { midi: 62, at: 0, length: 4, velocity: 0.3 },  // clashes with lead attack at 0
+            { midi: 75, at: 2, length: 2, velocity: 0.3 },  // too close in pitch (< 5 semitones) while lead holds
+            { midi: 62, at: 4, length: 6, velocity: 0.3 },  // fits in the gap and trims before lead attack at 8
+            { midi: 64, at: 12, length: 4, velocity: 0.3 }  // fits after the second lead note
+        ]
+        const accepted = complementaryNotes(candidates, lead, 4)
+        expect(accepted).toEqual([
+            { midi: 62, at: 4, length: 3, velocity: 0.3 },
+            { midi: 64, at: 12, length: 4, velocity: 0.3 }
+        ])
+    })
+
+    test('Markov development and rule-150 automata evolve interior notes while anchoring endpoints', () => {
+        const motif = [0, 2, 4, 3, 2, 0]
+        const plan = developMotif(motif, 4, 42)
+        expect(plan.genes[0]).toBe(0)
+        expect(plan.genes[plan.genes.length - 1]).toBe(0)
+        expect(plan.cells.length).toBe(16)
+        expect(nextMusicCells([1, 0, 0, 0], 150)).toEqual([1, 1, 0, 1])
+    })
+
+    test('music memory recognises transposed motifs and inverts a bright theme when trouble hits', () => {
+        const [promise] = analyse('You may cancel this agreement at any time for a full refund.').phrases
+        const [betrayal] = analyse('Provided that the Company may retain all fees and terminate without notice.').phrases
+        const shapeA = motifShape(composeMelody(promise))
+        const shapeB = motifShape(composeMelody(promise).map(note => ({ ...note, degree: note.degree + 3 })))
+        const similarity = motifSimilarity(shapeA, shapeB)
+        expect(similarity.score).toBe(1)
+        expect(similarity.shared).toEqual(['contour', 'intervals', 'rhythm'])
+
+        const firstMood = blendMood(null, promise)
+        const secondMood = blendMood(firstMood, betrayal)
+        expect(secondMood.echoMotif).toBeDefined()
+        expect(secondMood.echoMotif.family).toBe('bright')
+
+        const upright = restateMotif(shapeA, MODES[5], 62, 0, false)
+        const inverted = restateMotif(shapeA, MODES[1], 62, 0, true)
+        expect(inverted.length).toBe(upright.length)
+        expect(inverted.some((note, i) => i > 0 && Math.sign(note.midi - inverted[0].midi) === -Math.sign(upright[i].midi - upright[0].midi))).toBe(true)
+    })
 })
 
 describe('midi', () => {
@@ -148,7 +234,7 @@ describe('midi', () => {
         const text = (from, length) => String.fromCharCode(...bytes.slice(from, from + length))
         expect(text(0, 4)).toBe('MThd')
         const tracks = (bytes[10] << 8) | bytes[11]
-        expect(tracks).toBe(8)
+        expect(tracks).toBe(14)
 
         // walk the chunks : every track must be exactly as long as it claims
         let offset = 14

@@ -17,6 +17,12 @@ const TRACKS = {
     you: { name: 'You', channel: 2, program: 11 },
     them: { name: 'Them', channel: 3, program: 61 },
     bell: { name: 'Doom bell', channel: 4, program: 14 },
+    strings: { name: 'Legato strings', channel: 6, program: 48 },
+    piano: { name: 'Grand piano', channel: 7, program: 0 },
+    cello: { name: 'Cello', channel: 8, program: 42 },
+    horns: { name: 'French horns', channel: 10, program: 60 },
+    spiccato: { name: 'Short strings', channel: 11, program: 48 },
+    timpani: { name: 'Timpani', channel: 12, program: 47 },
     drums: { name: 'Drums', channel: 9 }
 }
 const DRUM_NOTES = { kick: 36, snare: 38, hat: 42 }

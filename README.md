@@ -53,24 +53,29 @@ Optionally, paste an Anthropic API key into "Get a second opinion from Claude" a
 |---|---|
 | Valence | Mode, from darkest to brightest: Locrian, Phrygian, Aeolian, Dorian, Mixolydian, Ionian, Lydian |
 | Severity | Tempo, drum pattern, distortion, reverb and a closing filter |
-| Emotion | Valence and severity together make one of seven emotions, each with its own key, chord colour, chord sequence, arpeggio and instrument sound (see below) |
-| Doom | 60 bpm half-time drums, a sub drone, a cluster chord and a tolling bell |
+| Emotion | Valence and severity together make one of seven emotions, each with its own key, chord colour, chord sequence, voice-leading, arpeggio, bassline and band timbre (see below) |
+| Doom | 60 bpm half-time drums, a sub drone with a tritone undertow, a cluster chord and a tolling bell |
 | "Provided that..." | A chord borrowed from the minor, the flattened sixth, with a suspension that sinks onto its third |
-| Who benefits | *You* are a high bell-like voice, *they* are low brass. Whoever is winning carries the tune |
-| The words | The melody: syllables set the rhythm, good words climb and bad words fall |
-| The verdict | The ending: back home to D for a full cadence with a suspension on the five, a suspended chord left hanging, or a tritone and three tolls of the bell |
+| Who benefits | *You* are a high bell-like voice, *they* are low brass. Whoever is winning carries the tune, with duet harmonies on accented words and a contextual countermelody answering in the rests |
+| The words | The melody: syllables and charge set the rhythm, good words leap in thirds, fourths and fifths with gap-fill recovery, bad words sigh downward in *pianto* steps, and phrase endings resolve with authentic, half or Phrygian cadences |
+| Structure & memory | Four-bar sections cycle through statement, development, contrast and return, evolving interior bars with a Markov-genetic motif search and a rule-150 cellular automaton while recalling and inverting motifs from earlier clauses when the contract changes heart |
+| The verdict | The ending: back home to D for a full cadence with a suspension on the five, a suspended chord left hanging, or a tritone, sinking *Dies Irae* brass and three tolls of the bell |
 
-| Emotion | Key | Chords | Arpeggio | Sound |
+| Emotion | Key | Chords & voice-leading | Arpeggio & bass | Sound |
 |---|---|---|---|---|
-| Celebrating | Up a tone, the lift at the end of a pop song | Ninths, I V vi IV | Sixteenths up and down | Wide strings, bright pluck |
-| Happy | Home | Added ninths, I vi IV V | Climbing eighths | Warm pad, nylon pluck |
-| Calm | Stays where it is | Sevenths, plagal | One falling note a beat | Breathy air, glass |
-| Uncertain | The dominant | Suspended, never touching the key note | The top note off the beat | Reedy organ |
-| Sad | The relative minor | Minor sevenths, i VI III VII | A falling sigh | Slow strings |
-| Frustrated | Down a major third | Flattened fifths over a pedal bass | Two notes nagging in sixteenths | Buzzing square, clav |
-| Doom | A tritone from home | Clusters over a drone | None, the bell instead | A vast detuned choir |
+| Celebrating | Up a tone, the lift at the end of a pop song | Ninths, I V vi IV with cadential V7sus4 turnarounds | Sixteenths cresting an octave up, octave-bouncing walking bass | Wide strings, bright pluck, radiant FM chime |
+| Happy | Home | Added ninths, I vi IV V / I vi ii V | Broken-chord eighths with turns, walking bass | Warm pad, nylon pluck, electric keys |
+| Calm | Stays where it is | Sevenths, plagal | One falling note a beat, breathing root-fifth bass | Breathy air, glass, soft flute |
+| Uncertain | The dominant | Suspended 4–2 wavering that never touches the key note | Halting off-beat pulses, hesitant fifth-leaning bass | Reedy organ, woody reed |
+| Sad | The relative minor | Minor sevenths, i VI III VII with weeping 4–3 *pianto* appoggiaturas | A falling sigh, descending lament bass | Slow strings, muted harp, lyrical lead |
+| Frustrated | Down a major third | Flattened fifths | Nagging sixteenths with 3-against-4 accents over a thrusting pedal bass | Buzzing square, clav, acid bass |
+| Doom | A tritone from home | Clusters over a drone | None, the bell and sub-tritone undertow instead | A vast detuned choir, monolithic low brass |
 
-The key only changes when the feeling changes between bright and troubled, or lifts into celebration. Calm passes on whatever key it finds, so shades of the same feeling do not keep shifting the ground. A new key starts on its own key note. Chords are voiced around a centre note so that each moves to the next by step rather than in parallel, and the bass walks into the next chord from a semitone below when things are bright. The key, chord and timbre rules are adapted from the generative music notes of [Inclusive City](https://github.com/designerzen/inclusive-city). They are choices made for this song, not universal rules about how keys feel. Instrument sounds are in `src/timbres.js`, and the MIDI file changes instrument with them.
+The key only changes when the feeling changes between bright and troubled, or lifts into celebration. Calm passes on whatever key it finds, so shades of the same feeling do not keep shifting the ground. A new key starts on its own key note. Chords are voiced around a centre note so that each moves to the next by step rather than in parallel, and the bass walks into the next chord from a semitone below when things are bright. Section form (`musicForm`), contextual countermelodies that leave room around lead attacks (`complementaryNotes`), Markov-guided evolutionary motif development (`developMotif`), rule-150 cellular-automaton rhythm grids (`nextMusicCells`), transposition-invariant motif memory (`motifShape`, `motifSimilarity`, `restateMotif`) and the key, chord and timbre rules are adapted from the generative music documentation of [Inclusive City](https://github.com/designerzen/inclusive-city). They are choices made for this song, not universal rules about how keys feel. Instrument sounds are in `src/timbres.js`, and the MIDI file changes instrument with them.
+
+The arrangement also has a small cinematic orchestra: wide bowed strings, short string ostinatos, cello, piano, French horns and pitched timpani. Piano figures and the string voices follow the actual chord notes, including borrowed harmony and mid-bar suspensions. Quiet statements begin with a lighter ensemble; development builds the dynamics, contrast drops the short bows and brass, and the return brings back a fuller sound. Horns and timpani mark climaxes rather than playing throughout. Endings use the same orchestra to resolve, hover or descend into doom.
+
+These are synthesised orchestral sounds. The piano uses a small bank of locally generated, decaying string-and-hammer waveforms; no extra samples or models download. The orchestra has its own stereo seating and hall reverb, and the electronic pads, arpeggio and backbeat sit further back to leave room for it and the narrator. MIDI exports include separate grand piano, legato strings, short strings, cello, French horn and timpani tracks.
 
 `src/audio.js` plays it live with [Tone.js](https://tonejs.github.io/), a beat at a time so that the music can turn as soon as the words do. `src/midi.js` writes the same notes to a MIDI file.
 
@@ -101,6 +106,109 @@ Space pauses, the arrow keys skip between phrases and escape goes back to the li
 ## Adding a contract
 
 Drop a text file into `src/presets` and describe it in `src/presets/index.js`. Link straight to one with `?contract=its-id`.
+
+
+## Documentation and references
+
+These are the project documents, implementation references and sources discussed while developing Teas&Seas. Inclusive City's research notes distinguish published evidence from project-specific compositional choices; the emotion mappings here are artistic choices, and no listening study has established their effectiveness. Research citations below reproduce the metadata recorded in that repository.
+
+### Teas&Seas documentation and implementation
+
+- [Source repository](https://github.com/designerzen/TeasAndSeas), [package versions and scripts](package.json), [Apache 2.0 licence](LICENSE) and [build/deployment workflow](.github/workflows/deploy.yml).
+- Reading and interpretation: [text segmentation](src/text.js), [clause analysis](src/analyser.js), [legal vocabulary](src/lexicon.js) and [Claude second opinion](src/second-opinion.js).
+- Music: [composition, harmony, form and motif memory](src/composer.js), [emotion-specific timbres](src/timbres.js), [cinematic orchestration](src/orchestra.js), [local piano synthesis](src/piano.js), [audio rendering](src/audio.js), [MIDI export](src/midi.js), [singing](src/singer.js) and [pitch analysis](src/pitch.js).
+- Performance: [voice implementations](src/voices), [browser speech](src/speech.js) and [karaoke/visual presentation](src/visuals.js).
+- [Example contracts and their catalogue](src/presets) and [regression tests](tests).
+
+### Inclusive City music documentation and source adaptations
+
+- [Generative music research, implementation mapping, evaluation limits and bibliography](https://github.com/designerzen/inclusive-city/blob/main/docs/generative-music-research.md).
+- [Musical development: Markov chains, evolutionary search, rule-150 automata, modulation and bounded variation](https://github.com/designerzen/inclusive-city/blob/main/source/src/art/MusicDevelopment.md).
+- [Audio architecture, timbres, mixing, scheduling and MIDI](https://github.com/designerzen/inclusive-city/blob/main/source/src/audio/README.md).
+- [Magenta integration, model provenance and procedural fallback](https://github.com/designerzen/inclusive-city/blob/main/source/src/audio/MAGENTA.md). Magenta is an Inclusive City reference, not a Teas&Seas dependency.
+- [Research and evaluation, including sonification and musical identity](https://github.com/designerzen/inclusive-city/blob/main/docs/research-and-evaluation.md).
+- Implementation references: [robot harmony](https://github.com/designerzen/inclusive-city/blob/main/source/src/audio/robotHarmony.ts), [event-driven keys](https://github.com/designerzen/inclusive-city/blob/main/source/src/audio/cityMusicKeys.ts), [timbres](https://github.com/designerzen/inclusive-city/blob/main/source/src/audio/timbres.ts), [musical development](https://github.com/designerzen/inclusive-city/blob/main/source/src/art/MusicDevelopment.ts), [form](https://github.com/designerzen/inclusive-city/blob/main/source/src/art/MusicForm.ts), [motif memory](https://github.com/designerzen/inclusive-city/blob/main/source/src/art/MusicMemory.ts) and [journey composition](https://github.com/designerzen/inclusive-city/blob/main/source/src/art/JourneyMusicComposer.ts).
+
+### Music research and complete bibliographies
+
+- Modrzejewski, M.; Kurkowska, J.; Herremans, D. (2026). *A Tutorial on Generative Models for Music Audio: From Text-to-Music to Live Performance*. [arXiv:2610.38252v1](https://arxiv.org/abs/2610.38252v1).
+- Li, S. et al. (2026). *MusicLayout: Explicit Structural Planning for Controllable Text-to-Music Generation*. [arXiv:2608.09035v2](https://arxiv.org/abs/2608.09035v2).
+- Wang, X.; Wang, H.; Cai, W. (2025; revised 2026). *MusicWeaver: Programmable Long-Form Music Generation with Provably Local Editing*. [arXiv:2509.21714v3](https://arxiv.org/abs/2509.21714v3).
+- Parker, J. D. et al. (2024). *StemGen: A music generation model that listens*. ICASSP 2024. [Paper](https://arxiv.org/abs/2312.08723v2) · [project and audio](https://julian-parker.github.io/stemgen/).
+- Edwards, D.; Maezawa, A.; Dixon, S. (2026). *Learning Jazz Pianist Style with Cross-Attention Conditioning*. [Paper](https://arxiv.org/abs/2610.02918) · [project](https://almostimplemented.github.io/jazz-pianist-style/).
+- Anstis, T. (2026). *The Creative Memory Engine: Realization-Oriented AI for Independent Musicians*. ISMIR 2026 Late-Breaking Demo extended abstract. [Programme](https://ismir2026program.ismir.net/lbd_633.html) · [archived PDF](https://github.com/designerzen/inclusive-city/blob/main/docs/references/anstis2026creative-memory-engine.pdf).
+- Grond, F.; Berger, J. *Parameter Mapping Sonification*. [The Sonification Handbook, chapter 15](https://sonification.de/handbook/chapters/chapter15/).
+- [Complete tutorial BibTeX database (390 records)](https://github.com/designerzen/inclusive-city/blob/main/docs/references/generative-music-tutorial.bib) and [creative-memory bibliography](https://github.com/designerzen/inclusive-city/blob/main/docs/references/realization-oriented-ai.bib). These retain the wider source bibliographies; inclusion does not imply every paper was independently reviewed or implemented here.
+- Magenta primary documentation: [music API](https://github.com/magenta/magenta-js/blob/master/music/README.md), [checkpoints](https://github.com/magenta/magenta-js/blob/master/music/checkpoints/README.md), [MusicRNN implementation](https://github.com/magenta/magenta-js/blob/master/music/src/music_rnn/model.ts) and [Magenta RealTime](https://magenta.tensorflow.org/mrt2).
+
+### Browser, voice and tooling references
+
+- [Tone.js](https://tonejs.github.io/), [Web Audio best practices](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices), [Web Audio compressor specification](https://webaudio.github.io/web-audio-api/#DynamicsCompressorNode) and [Web MIDI timestamp semantics](https://developer.mozilla.org/en-US/docs/Web/API/MIDIOutput/send).
+- Speech libraries: [SAM / sam-js](https://github.com/discordier/sam), [meSpeak](https://www.masswerk.at/mespeak/), [Kokoro.js](https://github.com/hexgrad/kokoro/tree/main/kokoro.js) and [vits-web / Piper](https://github.com/diffusionstudio/vits-web). See the voice licensing and model-download notes above.
+- Document import and analysis: [PDF.js](https://mozilla.github.io/pdf.js/), [Mammoth](https://github.com/mwilliamson/mammoth.js) and [Sentiment](https://github.com/thisandagain/sentiment).
+- [Anthropic JavaScript SDK](https://github.com/anthropics/anthropic-sdk-typescript), [Transformers.js](https://huggingface.co/docs/transformers.js/) and [ONNX Runtime Node installation options](https://onnxruntime.ai/docs/get-started/with-javascript/node.html). The deployment workflow skips the Node CUDA binary download with `ONNXRUNTIME_NODE_INSTALL_CUDA=skip`, as discussed in this thread.
+- [Vite](https://vite.dev/guide/), [Vitest](https://vitest.dev/guide/), [Sass](https://sass-lang.com/documentation/), [Work Sans](https://fonts.google.com/specimen/Work+Sans) and [Jonathan Snook's accessible visually-hidden content technique](https://snook.ca/archives/html_and_css/hiding-content-for-accessibility).
+
+### Complete Inclusive City documentation index
+
+The following index covers the Markdown documentation and bibliography files present in the sibling Inclusive City checkout when this reference section was assembled. Each document retains its own subject-specific references, including material beyond the music adaptation.
+
+<details>
+<summary>All Inclusive City documentation and bibliography files</summary>
+
+- [AGENTS.md](https://github.com/designerzen/inclusive-city/blob/main/AGENTS.md)
+- [brief.md](https://github.com/designerzen/inclusive-city/blob/main/brief.md)
+- [docs/accessibility-barriers.md](https://github.com/designerzen/inclusive-city/blob/main/docs/accessibility-barriers.md)
+- [docs/body-structure-rules.md](https://github.com/designerzen/inclusive-city/blob/main/docs/body-structure-rules.md)
+- [docs/card-material-model.md](https://github.com/designerzen/inclusive-city/blob/main/docs/card-material-model.md)
+- [docs/city-conversation.md](https://github.com/designerzen/inclusive-city/blob/main/docs/city-conversation.md)
+- [docs/city-interactions.md](https://github.com/designerzen/inclusive-city/blob/main/docs/city-interactions.md)
+- [docs/city-prototype.md](https://github.com/designerzen/inclusive-city/blob/main/docs/city-prototype.md)
+- [docs/city-resizing.md](https://github.com/designerzen/inclusive-city/blob/main/docs/city-resizing.md)
+- [docs/creative-buildings.md](https://github.com/designerzen/inclusive-city/blob/main/docs/creative-buildings.md)
+- [docs/experience-design.md](https://github.com/designerzen/inclusive-city/blob/main/docs/experience-design.md)
+- [docs/generative-music-research.md](https://github.com/designerzen/inclusive-city/blob/main/docs/generative-music-research.md)
+- [docs/microcontrollers.md](https://github.com/designerzen/inclusive-city/blob/main/docs/microcontrollers.md)
+- [docs/neudecide-assessment.md](https://github.com/designerzen/inclusive-city/blob/main/docs/neudecide-assessment.md)
+- [docs/neudecide-integration.md](https://github.com/designerzen/inclusive-city/blob/main/docs/neudecide-integration.md)
+- [docs/origami-design-review.md](https://github.com/designerzen/inclusive-city/blob/main/docs/origami-design-review.md)
+- [docs/performance.md](https://github.com/designerzen/inclusive-city/blob/main/docs/performance.md)
+- [docs/physical-robot-communication-proposal.md](https://github.com/designerzen/inclusive-city/blob/main/docs/physical-robot-communication-proposal.md)
+- [docs/physical-robot-protocol.md](https://github.com/designerzen/inclusive-city/blob/main/docs/physical-robot-protocol.md)
+- [docs/procedural-city.md](https://github.com/designerzen/inclusive-city/blob/main/docs/procedural-city.md)
+- [docs/references/generative-music-tutorial.bib](https://github.com/designerzen/inclusive-city/blob/main/docs/references/generative-music-tutorial.bib)
+- [docs/references/realization-oriented-ai.bib](https://github.com/designerzen/inclusive-city/blob/main/docs/references/realization-oriented-ai.bib)
+- [docs/research-and-evaluation.md](https://github.com/designerzen/inclusive-city/blob/main/docs/research-and-evaluation.md)
+- [docs/robot-body-designer.md](https://github.com/designerzen/inclusive-city/blob/main/docs/robot-body-designer.md)
+- [docs/robot-presets.md](https://github.com/designerzen/inclusive-city/blob/main/docs/robot-presets.md)
+- [docs/robot-projection.md](https://github.com/designerzen/inclusive-city/blob/main/docs/robot-projection.md)
+- [docs/robot-state-and-metrics.md](https://github.com/designerzen/inclusive-city/blob/main/docs/robot-state-and-metrics.md)
+- [docs/robot-traffic-lights.md](https://github.com/designerzen/inclusive-city/blob/main/docs/robot-traffic-lights.md)
+- [docs/shell-qr-identification.md](https://github.com/designerzen/inclusive-city/blob/main/docs/shell-qr-identification.md)
+- [docs/technical-specification.md](https://github.com/designerzen/inclusive-city/blob/main/docs/technical-specification.md)
+- [docs/typography.md](https://github.com/designerzen/inclusive-city/blob/main/docs/typography.md)
+- [docs/voice-guidance-plan.md](https://github.com/designerzen/inclusive-city/blob/main/docs/voice-guidance-plan.md)
+- [planning/aaccessibility.md](https://github.com/designerzen/inclusive-city/blob/main/planning/aaccessibility.md)
+- [planning/engagement.md](https://github.com/designerzen/inclusive-city/blob/main/planning/engagement.md)
+- [planning/idea.md](https://github.com/designerzen/inclusive-city/blob/main/planning/idea.md)
+- [planning/ideas/gosia.md](https://github.com/designerzen/inclusive-city/blob/main/planning/ideas/gosia.md)
+- [planning/ideas/kate.md](https://github.com/designerzen/inclusive-city/blob/main/planning/ideas/kate.md)
+- [planning/ideas/nic.md](https://github.com/designerzen/inclusive-city/blob/main/planning/ideas/nic.md)
+- [planning/ideas/zen.md](https://github.com/designerzen/inclusive-city/blob/main/planning/ideas/zen.md)
+- [README.md](https://github.com/designerzen/inclusive-city/blob/main/README.md)
+- [source/hardware/arduino/arduino-city-face/README.md](https://github.com/designerzen/inclusive-city/blob/main/source/hardware/arduino/arduino-city-face/README.md)
+- [source/hardware/microbit/city-face/README.md](https://github.com/designerzen/inclusive-city/blob/main/source/hardware/microbit/city-face/README.md)
+- [source/hardware/microbit/robot-comms/README.md](https://github.com/designerzen/inclusive-city/blob/main/source/hardware/microbit/robot-comms/README.md)
+- [source/hardware/README.md](https://github.com/designerzen/inclusive-city/blob/main/source/hardware/README.md)
+- [source/public/assets/audio/intro/README.md](https://github.com/designerzen/inclusive-city/blob/main/source/public/assets/audio/intro/README.md)
+- [source/public/neudecide/README.md](https://github.com/designerzen/inclusive-city/blob/main/source/public/neudecide/README.md)
+- [source/src/art/MusicDevelopment.md](https://github.com/designerzen/inclusive-city/blob/main/source/src/art/MusicDevelopment.md)
+- [source/src/art/README.md](https://github.com/designerzen/inclusive-city/blob/main/source/src/art/README.md)
+- [source/src/audio/MAGENTA.md](https://github.com/designerzen/inclusive-city/blob/main/source/src/audio/MAGENTA.md)
+- [source/src/audio/README.md](https://github.com/designerzen/inclusive-city/blob/main/source/src/audio/README.md)
+- [source/src/data/README.md](https://github.com/designerzen/inclusive-city/blob/main/source/src/data/README.md)
+
+</details>
 
 
 ## Disclaimer
