@@ -20,35 +20,39 @@
         <section id="start">
 
             <header>
-                <h1>Teas &amp; Seas</h1>
-                <h2>Musical Contract Sentiment Describer</h2>
+                <p class="eyebrow">Musical contract sentiment describer</p>
+                <h1>Teas <span>&amp;</span> Seas</h1>
+                <h2>Nobody reads the small print, so listen to it instead.</h2>
             </header>
 
             <p class="intro">
-                Nobody reads the small print, so listen to it instead.
-                Legal documents are read aloud over music that follows what the words do to you :
+                Legal documents are read aloud over music that follows what the words do to you:
                 bright when a term is on your side, uneasy when it is not, and doom when it is exploitative.
-                <a href="https://github.com/designerzen/TeasAndSeas">Source code available at github</a>
             </p>
 
             <nav id="selection">
-                <h3>Select a contract</h3>
-                <ul id="presets">
+                <h3>Pick a contract</h3>
+                <div id="presets">
                     <!-- Transcluded from presets/index.js -->
-                </ul>
+                </div>
 
+                <h3>Or bring your own</h3>
                 <form action="/" class="uploader" id="dropzone">
-                    <label for="uploader">Or upload your own</label>
-                    <input type="file" id="uploader" placeholder="Choose or drop a text file, PDF or Word document">
+                    <label for="uploader">
+                        <strong>Drop a contract here</strong>
+                        <span>or click to choose a text file, PDF or Word document</span>
+                    </label>
+                    <input type="file" id="uploader" class="vi">
                 </form>
 
                 <details id="paste">
-                    <summary>Or paste the words</summary>
+                    <summary>Paste the words instead</summary>
                     <label class="vi" for="pasted">Contract text</label>
                     <textarea id="pasted" rows="8" placeholder="Paste the terms here"></textarea>
                     <button id="paste-go" type="button">Read this out</button>
                 </details>
 
+                <h3>Options</h3>
                 <details id="reading-options">
                     <summary>Whose side are we reading?</summary>
                     <p>The default is the customer, tenant, artist or other signer. Enter a party or a defined name to read from their perspective. Unclear terms are marked as needing context.</p>
@@ -67,6 +71,11 @@
                     <input type="password" id="api-key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
                 </details>
             </nav>
+
+            <footer>
+                <a href="https://github.com/designerzen/TeasAndSeas">Source code on GitHub</a>
+                <span>A musical instrument, not a lawyer.</span>
+            </footer>
 
         </section>
 

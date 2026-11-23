@@ -1,7 +1,7 @@
 import { readFile, uploadFile, ACCEPTED } from './read-file'
 import { analyse } from './analyser'
 import { elements } from './elements'
-import { presets } from './presets'
+import { presets, groups } from './presets'
 import { composeMelody, blendMood } from './composer'
 import { startAudio, stopAudio, pauseAudio, resumeAudio, playEnding, setMood, setVolume, toll, sing, speak, hush } from './audio'
 import { say, stopSpeaking, onVoicesReady, tame } from './speech'
@@ -486,7 +486,16 @@ const loadFile = async file => {
 // Create interactions ============================
 export const init = () => {
 
-    // This is the UL of presets in LI -> A
+    // Each group of presets gets a heading and a UL of presets in LI -> A
+    const lists = {}
+    groups.forEach(group => {
+        const heading = document.createElement('h4')
+        heading.textContent = group.title
+        const list = document.createElement('ul')
+        lists[group.id] = list
+        elements.presets.append(heading, list)
+    })
+
     presets.forEach(preset => {
         const item = document.createElement('li')
         const link = document.createElement('a')
@@ -512,13 +521,20 @@ export const init = () => {
             const source = document.createElement('a')
             source.className = 'preset-source'
             source.href = preset.source
-            source.textContent = preset.sourceLabel || 'Source'
-            source.setAttribute('aria-label', `${preset.title}: ${source.textContent} (opens in a new tab)`)
+            const label = preset.sourceLabel || 'Source'
+            source.textContent = `${label} ↗`
+            source.setAttribute('aria-label', `${preset.title}: ${label} (opens in a new tab)`)
             source.target = '_blank'
             source.rel = 'noopener noreferrer'
             item.appendChild(source)
         }
-        elements.presets.appendChild(item)
+        lists[preset.group].appendChild(item)
+    })
+
+    // drop the headings of any group left empty
+    groups.forEach(group => {
+        const list = lists[group.id]
+        list.children.length || (list.previousElementSibling.remove(), list.remove())
     })
 
     /////////////////////////////////////////////////////////////////////////////////////
