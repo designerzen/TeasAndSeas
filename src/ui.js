@@ -98,7 +98,7 @@ const present = () => {
 // This is the first part of the application
 // We take in a text from memory, split it into phrases and work
 // out what each of them means for the person signing
-const prepare = async (text, title) => {
+const prepare = async (text, title, source = null) => {
     stop()
     forgetStudies()
     name = title
@@ -111,7 +111,7 @@ const prepare = async (text, title) => {
     // let the status appear before the heavy lifting begins
     await new Promise(resolve => setTimeout(resolve, 20))
 
-    analysis = analyse(text)
+    analysis = analyse(text, { party: elements.perspective.value.trim(), source })
     if (!analysis.phrases.length) {
         throw new Error(`No words were found in ${title}.`)
     }
@@ -452,6 +452,7 @@ const finish = async () => {
     elements.verdictNeedle.style.left = `${(overall.balance + 1) * 50}%`
     elements.verdictStats.textContent = `${overall.against} of ${phrases.length} phrases work against you and ${overall.inFavour} work for you. `
         + (overall.doom ? `${overall.doom} ${overall.doom === 1 ? 'is' : 'are'} doom.` : 'None of them are doom.')
+        + (overall.uncertain ? ` ${overall.uncertain} clauses need more context.` : '')
     listPhrases(elements.verdictWorst, overall.worst)
     listPhrases(elements.verdictBest, overall.best)
     elements.verdictWorstSection.hidden = !overall.worst.length
@@ -475,7 +476,8 @@ const loadPreset = async preset => {
 const loadFile = async file => {
     try {
         setStatus(`Opening ${file.name}`)
-        await prepare(await uploadFile(file), file.name.replace(/\.[^.]+$/, ''))
+        const uploaded = await uploadFile(file, { withLocations: true })
+        await prepare(uploaded.text, file.name.replace(/\.[^.]+$/, ''), uploaded.source)
     } catch (error) {
         fail(error)
     }

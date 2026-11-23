@@ -81,6 +81,7 @@ export const emotionFor = mood => {
     if (mood.doom) {
         return 'doom'
     }
+    if (mood.uncertainty > 0.4) return 'uncertain'
     if (mood.severity > 0.25) {
         return mood.valence < -0.15 || mood.severity > 0.45 ? 'frustrated' : 'uncertain'
     }
@@ -854,7 +855,8 @@ export const blendMood = (previous, phrase) => {
         severity,
         doom: phrase.doom,
         pivot: phrase.pivot,
-        beneficiary: phrase.beneficiary
+        beneficiary: phrase.beneficiary,
+        uncertainty: phrase.uncertainty || 0
     }
     // The key only moves when the feeling changes family, or for the lift
     // into celebration. A song that has jumped here starts in the key of

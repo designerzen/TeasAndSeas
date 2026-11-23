@@ -31,20 +31,38 @@ Pushing to `master` tests, builds and publishes the site to GitHub Pages (`.gith
 `src/text.js` splits the contract into sentences and then into phrases short enough to speak and show in one go. Phrases break where the direction changes, such as at "provided that".
 
 ### 2. Understanding
-General sentiment word lists rate how words *feel*, but contracts are written to feel like nothing at all. What matters is who carries the burden, so `src/analyser.js` looks for kinds of clause (`src/lexicon.js`) and works out who each one lands on:
+`src/contract-document.js` first builds a document-wide index of clauses, numbered sections, party aliases, definitions, list introductions and cross-references. `src/clause-rules.js` assesses each complete clause before `src/analyser.js` divides it into phrases for singing. Caps, purpose limits and exceptions therefore remain available when a long obligation spans several musical phrases. Common continuation sentences such as "This indemnity is capped..." are linked to their antecedent.
 
-| Kind | Example | Good for |
-|---|---|---|
-| Burden | "*you* waive" / "*we* shall pay" | whoever is **not** the subject |
-| Power | "*we* may terminate" / "*you* may cancel" | whoever **is** the subject |
-| Harm | "binding arbitration", "non-refundable" | them |
-| Protection | "refund", "right to erasure" | you |
+The interpreter extracts provisional facts: actor, beneficiary, obligation/permission/prohibition, conditions, monetary amounts, financial caps, purpose, duration and textual reciprocity. It handles common passive constructions and scoped negation, including denied refunds, rather than scoring emotional vocabulary alone. Routine payment duties and safety restrictions have low severity. Incoming licence permissions are distinguished from outgoing rights transfers.
 
-Every phrase ends up with a **valence** (-1 bad for you, +1 good for you) and a **severity** (0 harmless, 1 exploitative). Phrases above 0.6 severity are *doom*.
+Each phrase carries:
 
-To teach it new tricks, add a pattern to `CATEGORIES`, a party to `PARTY_YOU` / `PARTY_THEM` or a word to `WORDS` in `src/lexicon.js`.
+- **Valence** (-1 to +1): the assessed practical effect on the selected party.
+- **Severity** (0 to 1): potential downside, with separate financial, rights, control, remedies and duration dimensions.
+- **Confidence and issues**: adequacy of the recognised context. This is a heuristic, not a calibrated probability or legal finding. Missing references, unknown parties, complex precedence and cap exclusions can require more context.
+- **Evidence**: exact source quotations and character offsets, plus clause numbers and PDF page locations when available. "Why this reading?" exposes the supporting text during playback.
 
-Optionally, paste an Anthropic API key into "Get a second opinion from Claude" and Claude will read the contract and score the phrases instead (`src/second-opinion.js`). The key stays in the browser tab and the contract is sent directly to Anthropic.
+"Whose side are we reading?" lets you select a known party role or defined name. The default remains the customer, tenant, artist or other signer. Unmapped choices are explicitly uncertain. Uncertain passages use suspended music rather than automatically becoming doom.
+
+Verdicts average assessed legal effects rather than word counts or karaoke phrase counts. Neutral boilerplate does not dilute the result; serious supported risks remain flagged even when other clauses are beneficial. Related continuation sentences count as one effect. Ordinary obligations no longer turn a short document into an "Exploitative" verdict simply because they are its only scored term.
+
+Monetary exposure recognises common GBP/USD/EUR amounts written as numbers or English number words. Fees are compared with a detected transaction value where available. The programmatic `analyse(text, { party, contractValue: { amount, currency }, source })` interface also accepts an explicit value. Without one, amount-based exposure is only a heuristic and that missing context is disclosed. Financial caps mitigate linked indemnities; exclusions from those caps require review.
+
+The optional Claude review uses complete target clauses, relevant definitions, party aliases, neighbouring text and referenced provisions (`src/review-context.js`). It reviews all phrases in bounded requests, replacing the old 1,200-phrase cutoff. Oversized individual clauses fail explicitly, and omitted dependency context is disclosed and reduces confidence. Source text is treated as untrusted data. Every substantive decision requires a matching quote from the target or its linked context; duplicate/missing indices, unrelated evidence, malformed replies and out-of-range values are rejected locally.
+
+All AI changes are staged until every batch succeeds. A failure leaves the original rule scores, musical word cues and verdict intact. Successful reviews update those together. The API key remains in the browser tab, and requests go directly to Anthropic. Exact quotes support inspection; validation cannot establish that an AI interpretation is legally correct.
+
+The rule vocabulary remains in `src/lexicon.js`. This is a bounded interpreter, not a complete legal grammar: unusual drafting, OCR errors, complex schedules, implied references, multiple jurisdictions and practical bargaining context may still require human review. PDF locations refer to extracted text and page numbers, not PDF byte offsets. Word imports retain extracted paragraphs but cannot guarantee the original layout or numbering. No expert legal accuracy, enforceability or fairness benchmark is claimed.
+
+Regression coverage is in `tests/context-analysis.test.js`, `tests/second-opinion.test.js` and `tests/read-file.test.js`, alongside the original analyser and musical tests. It covers controlled meaning changes, renamed parties, caps, reordered references, source spans, verdict stability, complete long-document AI coverage and transactional failure. Tests use synthetic clauses and project presets; the research datasets below are reference material, not a dataset used to train or validate this implementation.
+
+Research references for the design and future expert evaluation:
+
+- [ContractNLI — document-level entailment and evidence, including exceptions](https://stanfordnlp.github.io/contract-nli/).
+- [CUAD — expert-annotated commercial contract clause extraction](https://www.atticusprojectai.org/cuad/).
+- [CLAUDETTE — potentially unfair consumer terms](https://arxiv.org/abs/1805.01217).
+- [CMA unfair contract terms guidance](https://www.gov.uk/government/publications/unfair-contract-terms-cma37), as a UK consumer-context reference, not a universal scoring rule.
+- [Anthropic structured-output schema limitations](https://platform.claude.com/docs/en/build-with-claude/structured-outputs). Numeric ranges and evidence constraints are checked locally, since the wire schema does not enforce those constraints.
 
 ### 3. Composing
 `src/composer.js` turns the mood of each phrase into bars of music:
@@ -131,7 +149,7 @@ These are the project documents, implementation references and sources discussed
 ### Teas&Seas documentation and implementation
 
 - [Source repository](https://github.com/designerzen/TeasAndSeas), [package versions and scripts](package.json), [Apache 2.0 licence](LICENSE) and [build/deployment workflow](.github/workflows/deploy.yml).
-- Reading and interpretation: [text segmentation](src/text.js), [clause analysis](src/analyser.js), [legal vocabulary](src/lexicon.js) and [Claude second opinion](src/second-opinion.js).
+- Reading and interpretation: [text segmentation](src/text.js), [clause analysis](src/analyser.js), [document structure](src/contract-document.js), [contextual rules](src/clause-rules.js), [AI context and validation](src/review-context.js), [legal vocabulary](src/lexicon.js) and [Claude second opinion](src/second-opinion.js).
 - Music: [composition, harmony, form and motif memory](src/composer.js), [emotion-specific timbres](src/timbres.js), [cinematic orchestration](src/orchestra.js), [local piano synthesis](src/piano.js), [audio rendering](src/audio.js), [MIDI export](src/midi.js), [singing](src/singer.js) and [pitch analysis](src/pitch.js).
 - Performance: [voice implementations](src/voices), [browser speech](src/speech.js) and [karaoke/visual presentation](src/visuals.js).
 - [Example contracts and their catalogue](src/presets) and [regression tests](tests).

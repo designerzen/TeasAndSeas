@@ -259,7 +259,8 @@ input[type=file]{
   }
 
   textarea,
-  input[type=password]{
+  input[type=password],
+  #perspective{
     display: block;
     width:100%;
     padding:$padding;
@@ -277,6 +278,18 @@ input[type=file]{
   opacity:0.6;
   font-size: 0.75em;
   margin-top:2px;
+}
+
+.clause-evidence{
+  flex-basis:100%;
+  max-width:44rem;
+  margin:0.5rem auto;
+  font-size:0.85rem;
+  line-height:1.5;
+
+  summary{ cursor:pointer; }
+  blockquote{ margin:0.5rem 0; padding-left:0.75rem; border-left:2px solid currentColor; }
+  cite{ display:block; font-size:0.8em; opacity:0.7; }
 }
 
 

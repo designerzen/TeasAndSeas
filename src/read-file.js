@@ -18,16 +18,22 @@ const readPdf = async file => {
     pdfjs.GlobalWorkerOptions.workerSrc = worker
     const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
     const pages = []
+    const locations = []
+    let offset = 0
     for (let number = 1; number <= pdf.numPages; ++number) {
         const page = await pdf.getPage(number)
         const content = await page.getTextContent()
         let text = ''
-        content.items.forEach(item => {
-            text += item.str + (item.hasEOL ? '\n' : '')
+        content.items.forEach((item, index) => {
+            if (typeof item.str !== 'string') return
+            const next = content.items[index + 1]
+            text += item.str + (item.hasEOL ? '\n' : next?.str && !/\s$/.test(item.str) && !/^\s/.test(next.str) ? ' ' : '')
         })
         pages.push(text)
+        locations.push({ page: number, start: offset, end: offset + text.length })
+        offset += text.length + 2
     }
-    return pages.join('\n\n')
+    return { text: pages.join('\n\n'), pages: locations }
 }
 
 const readWord = async file => {
@@ -39,11 +45,14 @@ const readWord = async file => {
 export const ACCEPTED = '.txt,.md,.text,.pdf,.docx,text/plain,application/pdf'
 
 // resolves with the text inside a file the user has given us
-export const uploadFile = async file => {
+export const uploadFile = async (file, { withLocations = false } = {}) => {
     const name = file.name.toLowerCase()
     let text
+    let pages = []
     if (name.endsWith('.pdf') || file.type === 'application/pdf') {
-        text = await readPdf(file)
+        const pdf = await readPdf(file)
+        text = pdf.text
+        pages = pdf.pages
     } else if (name.endsWith('.docx')) {
         text = await readWord(file)
     } else if (name.endsWith('.doc')) {
@@ -56,5 +65,5 @@ export const uploadFile = async file => {
     if (!text.trim().length) {
         throw new Error(`No words were found in ${file.name}. Scanned documents need to be converted to text first.`)
     }
-    return text
+    return withLocations ? { text, source: { name: file.name, type: file.type, pages } } : text
 }

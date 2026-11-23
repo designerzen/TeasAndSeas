@@ -80,11 +80,41 @@ export const showPhrase = (phrases, index) => {
         chip.textContent = category
         elements.data.appendChild(chip)
     })
-    if (phrase.beneficiary !== 'neutral') {
+    if (phrase.uncertainty > 0.4) {
+        const uncertain = document.createElement('span')
+        uncertain.className = 'chip'
+        uncertain.textContent = 'Needs context'
+        uncertain.title = (phrase.issues || []).join('; ')
+        elements.data.appendChild(uncertain)
+    } else if (phrase.beneficiary !== 'neutral') {
         const who = document.createElement('span')
         who.className = 'who'
         who.textContent = phrase.beneficiary === 'you' ? 'Good for you' : phrase.doom ? 'Doom' : 'Good for them'
         elements.data.appendChild(who)
+    }
+    if (phrase.reason || phrase.evidence?.length || phrase.issues?.length) {
+        const details = document.createElement('details')
+        details.className = 'clause-evidence'
+        const summary = document.createElement('summary')
+        summary.textContent = 'Why this reading?'
+        details.appendChild(summary)
+        const explanation = document.createElement('p')
+        explanation.textContent = [phrase.reason, ...(phrase.issues || [])].filter(Boolean).join(' ')
+        details.appendChild(explanation)
+        const seen = new Set()
+        ;(phrase.evidence || []).forEach(span => {
+            if (seen.has(`${span.start}:${span.end}`)) return
+            seen.add(`${span.start}:${span.end}`)
+            const quote = document.createElement('blockquote')
+            quote.textContent = span.quote
+            if (span.section || span.pages?.length) {
+                const source = document.createElement('cite')
+                source.textContent = [span.section ? `Clause ${span.section}` : '', span.pages?.length ? `Page ${span.pages.join(', ')}` : ''].filter(Boolean).join(' · ')
+                quote.appendChild(source)
+            }
+            details.appendChild(quote)
+        })
+        elements.data.appendChild(details)
     }
 }
 

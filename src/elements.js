@@ -21,6 +21,7 @@ export const elements = {
     dropzone: find("dropzone"),
     pasted: find("pasted"),
     apiKey: find("api-key"),
+    perspective: find("perspective"),
     volume: find("volume"),
     rate: find("rate"),
     narration: find("narration"),
