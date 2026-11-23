@@ -105,7 +105,23 @@ Space pauses, the arrow keys skip between phrases and escape goes back to the li
 
 ## Adding a contract
 
-Drop a text file into `src/presets` and describe it in `src/presets/index.js`. Link straight to one with `?contract=its-id`.
+Drop a text file into `src/presets` and describe it in `src/presets/index.js`. Link straight to one with `?contract=its-id`. Include a `source` URL and `sourceLabel` for real examples; the list displays a separate source link.
+
+### Famous small print
+
+The following presets are short, original paraphrases for musical playback, rather than complete contracts or verbatim excerpts. Historical pranks and experiments are labelled in both the list and the text. Sources were checked on 23 November 2026; live source pages may change after that date.
+
+| Preset | Source |
+|---|---|
+| [Apple: no nuclear weapons](src/presets/apple-weapons.txt) | [Apple Media Services / standard application licence](https://www.apple.com/legal/internet-services/itunes/us/terms.html) |
+| [Amazon: zombie apocalypse](src/presets/aws-zombies.txt) | [AWS terms, 31 March 2022, §42.10 (archived PDF)](https://assets.applytosupply.digitalmarketplace.service.gov.uk/g-cloud-13/documents/92220/734351886925613-terms-and-conditions-2022-04-29-2305.pdf) |
+| [Van Halen: no brown M&Ms](src/presets/van-halen-rider.txt) | [1982 rider scans, The Smoking Gun](https://www.thesmokinggun.com/backstage/hall-fame/van-halen-82) |
+| [Gamestation: your immortal soul](src/presets/gamestation-soul.txt) | [Retailer's 1 April 2010 campaign announcement](https://www.webwire.com/ViewPressRel.asp?aId=114956) |
+| [Purple WiFi: 1,000 hours of service](src/presets/purple-wifi.txt) | [Provider's 13 July 2017 experiment announcement](https://www.prnewswire.co.uk/news-releases/purple-22000-sign-up-to-clean-loos-in-return-for-free-wifi-634220293.html) |
+| [Steam: licensed, not owned](src/presets/steam-licence.txt) | [Steam Subscriber Agreement, §§1.C and 2.A](https://store.steampowered.com/subscriber_agreement/) |
+| [MIT: do almost anything](src/presets/mit-licence.txt) | [MIT licence, Open Source Initiative](https://opensource.org/license/mit) |
+| [Creative Commons: share alike](src/presets/creative-commons-sharealike.txt) | [CC BY-SA 4.0 official deed and linked legal code](https://creativecommons.org/licenses/by-sa/4.0/) |
+
 
 
 ## Documentation and references

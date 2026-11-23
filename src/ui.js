@@ -506,6 +506,16 @@ export const init = () => {
             loadPreset(preset)
         })
         item.appendChild(link)
+        if (preset.source) {
+            const source = document.createElement('a')
+            source.className = 'preset-source'
+            source.href = preset.source
+            source.textContent = preset.sourceLabel || 'Source'
+            source.setAttribute('aria-label', `${preset.title}: ${source.textContent} (opens in a new tab)`)
+            source.target = '_blank'
+            source.rel = 'noopener noreferrer'
+            item.appendChild(source)
+        }
         elements.presets.appendChild(item)
     })
 

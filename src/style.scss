@@ -226,6 +226,16 @@ input[type=file]{
 
     li{
       display: inline-flex;
+      flex-direction: column;
+      max-width: 100%;
+    }
+
+    .preset-source{
+      align-self: flex-start;
+      font-size: 0.75rem;
+      line-height: 1.5;
+      padding: 6px 4px;
+      text-underline-offset: 3px;
     }
   }
 

@@ -1,0 +1,13 @@
+THE MIT LICENCE: DO ALMOST ANYTHING
+
+A shortened plain-English paraphrase of the MIT software licence. This performance is not the licence text and cannot replace it.
+
+1. You may use, copy, modify, combine, publish and distribute the software free of charge.
+
+2. You may sell copies and grant other people permission to use the software.
+
+3. You must keep the copyright statement and permission notice in copies or substantial portions of the software.
+
+4. The authors provide the software without warranty, including any promise that it is fit for your purpose or free of infringement.
+
+5. The authors disclaim liability for claims and damage arising from the software, whether the claim concerns a contract or another legal basis.

@@ -1,0 +1,13 @@
+AMAZON LUMBERYARD: THE ZOMBIE EXCEPTION
+
+A shortened paraphrase of section 42.10 of the AWS Service Terms dated 31 March 2022. These are historical game-engine terms, not employment conditions or a summary of today's AWS agreement.
+
+1. You must follow the AWS acceptable-use rules when using Lumberyard.
+
+2. The engine is not intended for systems where a failure could endanger human life, including medical equipment, aircraft, nuclear installations and combat operations.
+
+3. However, that particular restriction stops applying if the United States public-health authority, or its successor, certifies an outbreak that brings human corpses back to life.
+
+4. The outbreak must spread through bites or bodily fluids, cause the revived dead to consume living people, and threaten the collapse of civilisation.
+
+5. The exception concerns the safety-critical-use restriction. It does not cancel the rest of the agreement.
