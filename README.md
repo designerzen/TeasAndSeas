@@ -14,6 +14,8 @@ Licensed under the Apache License, Version 2.0.
 
 ```npm install```
 
+The project `.npmrc` skips the unused ONNX Runtime Node CUDA download pulled in by Kokoro. This also applies to automatic `npm ci` installs on hosts such as Cloudflare Pages; speech inference uses WebGPU or WebAssembly in the browser.
+
 ## Running
 
 ```npm start``` then open the address it prints
@@ -180,7 +182,7 @@ These are the project documents, implementation references and sources discussed
 - [Tone.js](https://tonejs.github.io/), [Web Audio best practices](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices), [Web Audio compressor specification](https://webaudio.github.io/web-audio-api/#DynamicsCompressorNode) and [Web MIDI timestamp semantics](https://developer.mozilla.org/en-US/docs/Web/API/MIDIOutput/send).
 - Speech libraries: [SAM / sam-js](https://github.com/discordier/sam), [meSpeak](https://www.masswerk.at/mespeak/), [Kokoro.js](https://github.com/hexgrad/kokoro/tree/main/kokoro.js) and [vits-web / Piper](https://github.com/diffusionstudio/vits-web). See the voice licensing and model-download notes above.
 - Document import and analysis: [PDF.js](https://mozilla.github.io/pdf.js/), [Mammoth](https://github.com/mwilliamson/mammoth.js) and [Sentiment](https://github.com/thisandagain/sentiment).
-- [Anthropic JavaScript SDK](https://github.com/anthropics/anthropic-sdk-typescript), [Transformers.js](https://huggingface.co/docs/transformers.js/) and [ONNX Runtime Node installation options](https://onnxruntime.ai/docs/get-started/with-javascript/node.html). The deployment workflow skips the Node CUDA binary download with `ONNXRUNTIME_NODE_INSTALL_CUDA=skip`, as discussed in this thread.
+- [Anthropic JavaScript SDK](https://github.com/anthropics/anthropic-sdk-typescript), [Transformers.js](https://huggingface.co/docs/transformers.js/) and [ONNX Runtime Node installation options](https://onnxruntime.ai/docs/get-started/with-javascript/node.html). The project `.npmrc` skips the Node CUDA binary download with `onnxruntime-node-install-cuda=skip`.
 - [Vite](https://vite.dev/guide/), [Vitest](https://vitest.dev/guide/), [Sass](https://sass-lang.com/documentation/), [Work Sans](https://fonts.google.com/specimen/Work+Sans) and [Jonathan Snook's accessible visually-hidden content technique](https://snook.ca/archives/html_and_css/hiding-content-for-accessibility).
 
 ### Complete Inclusive City documentation index
