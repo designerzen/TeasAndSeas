@@ -18,6 +18,7 @@
     "@diffusionstudio/vits-web": "^1.0.3",
     "kokoro-js": "^1.2.1",
     "mammoth": "^1.13.0",
+    "mediabunny": "^1.66.7",
     "mespeak": "^2.0.2",
     "pdfjs-dist": "^6.5.438",
     "sam-js": "^0.3.1",

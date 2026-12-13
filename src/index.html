@@ -15,6 +15,8 @@
 
 <body>
 
+    <canvas id="stage" aria-hidden="true"></canvas>
+
     <main>
 
         <section id="start">
@@ -112,6 +114,8 @@
                     <label class="vi" for="voice">Narrator</label>
                     <select id="voice"></select>
 
+                    <button id="export-video" type="button">Export Video (MP4)</button>
+                    <button id="export-audio" type="button">Export Audio (WAV)</button>
                     <button id="download" type="button">Download as MIDI</button>
                     <button id="quit" type="button" title="Choose another contract (escape)">Another contract</button>
                 </div>
@@ -144,6 +148,8 @@
 
             <div class="actions">
                 <button id="again" type="button">Play it again</button>
+                <button id="verdict-export-video" type="button">Export Video (MP4)</button>
+                <button id="verdict-export-audio" type="button">Export Audio (WAV)</button>
                 <button id="verdict-download" type="button">Download as MIDI</button>
                 <button id="another" type="button">Another contract</button>
             </div>
@@ -152,8 +158,11 @@
 
 
         <section id="feedback" hidden>
-            <div id="busy" role="status">
+            <div class="feedback-row">
+                <div id="busy" role="status">
 
+                </div>
+                <button id="export-cancel" type="button" hidden>Cancel</button>
             </div>
             <progress id="progress" max="100" value="0"></progress>
         </section>

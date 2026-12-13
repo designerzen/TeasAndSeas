@@ -13,8 +13,18 @@ const KICK = 'C1'
 const SNARE = 'D1'
 const NEUTRAL = { valence: 0, severity: 0, doom: false, pivot: false, beneficiary: 'neutral' }
 
-let instruments
-let effects
+// Emotion-driven sonic sculpting for the orchestra, hall, and sub gravity
+const HALL_PROFILES = {
+    celebrating: { eq: 9600, hallWet: 0.34, vibrato: 0.08, chorusWet: 0.32, subGain: 0.22, voiceWet: 0.16 },
+    happy:       { eq: 7800, hallWet: 0.28, vibrato: 0.07, chorusWet: 0.26, subGain: 0.18, voiceWet: 0.14 },
+    calm:        { eq: 4800, hallWet: 0.34, vibrato: 0.09, chorusWet: 0.28, subGain: 0.20, voiceWet: 0.18 },
+    uncertain:   { eq: 4200, hallWet: 0.40, vibrato: 0.12, chorusWet: 0.36, subGain: 0.26, voiceWet: 0.22 },
+    sad:         { eq: 3200, hallWet: 0.48, vibrato: 0.15, chorusWet: 0.42, subGain: 0.46, voiceWet: 0.28 },
+    frustrated:  { eq: 5400, hallWet: 0.18, vibrato: 0.03, chorusWet: 0.12, subGain: 0.42, voiceWet: 0.09 },
+    doom:        { eq: 2400, hallWet: 0.54, vibrato: 0.13, chorusWet: 0.38, subGain: 0.95, voiceWet: 0.34 }
+}
+
+let ensemble = null
 let loop
 
 let mood = NEUTRAL
@@ -26,8 +36,6 @@ let beat = 0
 let composed
 let isNewPhrase = false
 let heldChord = []
-// which emotion the instruments are dressed for
-let dressed
 // whoever is at the microphone, and the sounds they are making right now
 let vocal = null
 let sounding = []
@@ -40,6 +48,23 @@ const LEAD = 0.3
 
 const note = midi => Tone.Frequency(midi, 'midi').toFrequency()
 
+// Deterministic tiny micro-timing offset (seconds) so chords and accompaniment
+// breathe like human players instead of a rigid sequencer
+const humanise = (event, sixteenth) => {
+    const jitter = (((event.midi * 17 + event.at * 31) % 11) - 5) / 5
+    if (event.track === 'piano') {
+        // gentle hand roll across pitches + subtle touch variance
+        return Math.min(sixteenth * 0.18, ((event.midi % 12) * 0.0014) + jitter * 0.004)
+    }
+    if (event.track === 'strings' || event.track === 'choir') {
+        return Math.max(0, jitter * 0.008)
+    }
+    if (event.track === 'arp' || event.track === 'spiccato') {
+        return jitter * 0.004
+    }
+    return 0
+}
+
 // Tell the page about something at the moment it is heard. Unlike the beat
 // pulse these must never be dropped when the page is busy, because the
 // next phrase is waiting on them
@@ -47,22 +72,47 @@ const announce = (callback, time) => {
     callback && setTimeout(callback, Math.max(0, (time - Tone.now()) * 1000))
 }
 
-const build = () => {
-    const limiter = new Tone.Limiter(-2).toDestination()
-    const reverb = new Tone.Reverb({ decay: 5, wet: 0.15 }).connect(limiter)
+// Build the full orchestral + electronic + vocal signal chain on the active
+// Tone context (either live or Tone.Offline for media export)
+export const buildEnsemble = ({ offline = false } = {}) => {
+    const limiter = new Tone.Limiter(-1.5).toDestination()
+    const master = new Tone.Compressor({ threshold: -14, ratio: 3, attack: 0.02, release: 0.25 }).connect(limiter)
+
+    // Live audio analysers for audio-reactive visuals
+    const waveAnalyser = offline ? null : new Tone.Analyser('waveform', 128)
+    const fftAnalyser = offline ? null : new Tone.Analyser('fft', 64)
+    if (!offline) {
+        master.connect(waveAnalyser)
+        master.connect(fftAnalyser)
+    }
+
+    const reverb = new Tone.Reverb({ decay: 5.2, wet: 0.18 }).connect(master)
     // closes as things get worse, like a door
     const filter = new Tone.Filter(8000, 'lowpass').connect(reverb)
-    const grit = new Tone.Distortion({ distortion: 0.6, wet: 0 }).connect(filter)
-    const echo = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.3, wet: 0.2 }).connect(filter)
+    const grit = new Tone.Distortion({ distortion: 0.55, wet: 0 }).connect(filter)
+    const echo = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.32, wet: 0.22 }).connect(filter)
 
-    // The orchestra shares a hall but bypasses the electronic distortion and
-    // closing filter, so bow detail and piano attacks remain audible in doom.
-    const hall = new Tone.Reverb({ decay: 3.6, preDelay: 0.025, wet: 0.24 }).connect(limiter)
-    const orchestralEQ = new Tone.Filter(6200, 'lowpass').connect(hall)
-    const stringSeat = new Tone.Panner(-0.28).connect(orchestralEQ)
-    const celloSeat = new Tone.Panner(0.2).connect(orchestralEQ)
-    const hornSeat = new Tone.Panner(0.12).connect(orchestralEQ)
-    const pianoSeat = new Tone.Panner(-0.12).connect(orchestralEQ)
+    // The orchestra shares a warm concert hall and bypasses electronic distortion,
+    // so bow detail, vibrato shimmer and piano attacks remain emotive even in doom.
+    const hall = new Tone.Reverb({ decay: 4.4, preDelay: 0.03, wet: 0.28 }).connect(master)
+    const orchestralEQ = new Tone.Filter(5800, 'lowpass').connect(hall)
+
+    // Living string shimmer: gentle chorus + subtle vibrato so strings & cello breathe
+    const stringChorus = new Tone.Chorus({ frequency: 1.6, delayTime: 2.5, depth: 0.35, wet: 0.28 }).connect(orchestralEQ)
+    stringChorus.start(0)
+    const stringVibrato = new Tone.Vibrato({ frequency: 4.6, depth: 0.08 }).connect(stringChorus)
+
+    const stringSeat = new Tone.Panner(-0.30).connect(stringVibrato)
+    const celloSeat = new Tone.Panner(0.24).connect(stringVibrato)
+    const choirSeat = new Tone.Panner(0).connect(stringChorus)
+    const hornSeat = new Tone.Panner(0.16).connect(orchestralEQ)
+    const pianoSeat = new Tone.Panner(-0.14).connect(orchestralEQ)
+    const spiccatoSeat = new Tone.Panner(-0.20).connect(orchestralEQ)
+
+    // Clean sub-octave bus for physical gravity without muddying the midrange
+    const subGain = new Tone.Gain(0.2).connect(master)
+    const subFilter = new Tone.Filter(140, 'lowpass').connect(subGain)
+
     const pianoBank = Object.fromEntries(PIANO_NOTES.map(midi => {
         const pcm = pianoSamples(midi)
         const buffer = Tone.getContext().createBuffer(1, pcm.length, PIANO_SAMPLE_RATE)
@@ -70,23 +120,34 @@ const build = () => {
         return [midi, buffer]
     }))
 
-    // THE VOICE : shares the room with the band but not the closing door,
-    // as the words still need to be understood
+    // THE VOICE : shares the emotional space with the band while staying intelligible
     const voice = new Tone.Gain(1.4)
-    const drive = new Tone.Distortion({ distortion: 0.4, wet: 0 }).connect(reverb)
+    const voiceHighpass = new Tone.Filter(95, 'highpass')
+    const voiceReverb = new Tone.Reverb({ decay: 2.6, wet: 0.16 }).connect(master)
+    const drive = new Tone.Distortion({ distortion: 0.38, wet: 0 }).connect(voiceReverb)
     // doom brings a second voice an octave below
     const demon = new Tone.Gain(0).connect(drive)
-    voice.connect(drive)
-    voice.connect(new Tone.PitchShift({ pitch: -12, windowSize: 0.08 }).connect(demon))
+    voice.connect(voiceHighpass)
+    voiceHighpass.connect(drive)
+    if (!offline) {
+        voiceHighpass.connect(new Tone.PitchShift({ pitch: -12, windowSize: 0.08 }).connect(demon))
+    }
 
-    effects = { limiter, reverb, hall, filter, grit, echo, voice, drive, demon }
+    const effects = {
+        limiter, master, waveAnalyser, fftAnalyser,
+        reverb, hall, orchestralEQ, stringChorus, stringVibrato,
+        subGain, subFilter, filter, grit, echo,
+        voice, voiceHighpass, voiceReverb, drive, demon
+    }
 
-    instruments = {
+    const instruments = {
         strings: new Tone.PolySynth(Tone.Synth, ORCHESTRA.strings).connect(stringSeat),
-        spiccato: new Tone.PolySynth(Tone.Synth, ORCHESTRA.spiccato).connect(stringSeat),
+        spiccato: new Tone.PolySynth(Tone.Synth, ORCHESTRA.spiccato).connect(spiccatoSeat),
         cello: new Tone.PolySynth(Tone.Synth, ORCHESTRA.cello).connect(celloSeat),
         horns: new Tone.PolySynth(Tone.Synth, ORCHESTRA.horns).connect(hornSeat),
-        piano: new Tone.Sampler({ urls: pianoBank, attack: 0, release: 0.55, volume: -13 }).connect(pianoSeat),
+        choir: new Tone.PolySynth(Tone.Synth, ORCHESTRA.choir).connect(choirSeat),
+        sub: new Tone.PolySynth(Tone.Synth, ORCHESTRA.sub).connect(subFilter),
+        piano: new Tone.Sampler({ urls: pianoBank, attack: 0, release: 0.72, volume: -12 }).connect(pianoSeat),
         timpani: new Tone.PolySynth(Tone.MembraneSynth, ORCHESTRA.timpani).connect(hall),
         // the chords and the arpeggio change their sound with the emotion (see timbres.js)
         pad: new Tone.PolySynth(Tone.Synth, { ...TIMBRES.calm.pad, volume: -20 }).connect(grit),
@@ -120,10 +181,10 @@ const build = () => {
         bell: new Tone.PolySynth(Tone.FMSynth, {
             harmonicity: 3.01,
             modulationIndex: 14,
-            envelope: { attack: 0.001, decay: 4, sustain: 0, release: 4 },
-            modulationEnvelope: { attack: 0.001, decay: 2, sustain: 0, release: 2 },
-            volume: -8
-        }).connect(reverb),
+            envelope: { attack: 0.001, decay: 4.5, sustain: 0, release: 4.5 },
+            modulationEnvelope: { attack: 0.001, decay: 2.2, sustain: 0, release: 2.2 },
+            volume: -7
+        }).connect(hall),
 
         // a sampler rather than players so that each hit can have its own weight
         drums: new Tone.Sampler({ urls: { [KICK]: kickFile, [SNARE]: snareFile }, volume: -6 }).connect(filter),
@@ -134,22 +195,83 @@ const build = () => {
             volume: -22
         }).connect(new Tone.Filter(7000, 'highpass').connect(filter))
     }
+
+    const ready = Promise.all([
+        Tone.loaded(),
+        reverb.ready,
+        hall.ready,
+        voiceReverb.ready
+    ]).catch(error => {
+        console.warn('Some sounds failed to load', error)
+    })
+
+    return { instruments, effects, dressed: null, ready }
+}
+
+// a change of heart changes the instruments. done at the top of a bar
+// once the old chord has been let go of
+export const dressEnsemble = (state, emotion) => {
+    if (!state || emotion === state.dressed || !TIMBRES[emotion]) {
+        return
+    }
+    state.dressed = emotion
+    const timbre = TIMBRES[emotion]
+    const { instruments } = state
+    instruments.pad.set(timbre.pad)
+    instruments.arp.set(timbre.arp)
+    timbre.bass && instruments.bass.set(timbre.bass)
+    timbre.you && instruments.you.set(timbre.you)
+    timbre.them && instruments.them.set(timbre.them)
+}
+
+// the mix follows the mood too : electronic room, orchestral hall, vibrato & sub gravity
+export const colourEnsemble = (effects, current, seconds = 1, atTime) => {
+    const { valence = 0, severity = 0, emotion = 'calm', doom = false } = current
+    const darkness = Math.max(0, -valence)
+    const profile = HALL_PROFILES[emotion] || HALL_PROFILES.calm
+
+    const ramp = (param, value) => {
+        if (!param) return
+        if (atTime !== undefined) {
+            param.setValueAtTime(value, atTime)
+        } else {
+            param.rampTo(value, seconds)
+        }
+    }
+
+    ramp(effects.filter.frequency, 9000 - darkness * 6500 + Math.max(0, valence) * 3000)
+    ramp(effects.reverb.wet, emotion === 'sad' ? 0.42 : 0.16 + severity * 0.4)
+    ramp(effects.echo.wet, emotion === 'frustrated' ? 0.08 : emotion === 'celebrating' ? 0.30 : 0.20)
+    ramp(effects.grit.wet, doom ? 0.58 : severity * 0.28)
+    ramp(effects.drive.wet, doom ? 0.35 : severity * 0.12)
+    ramp(effects.demon.gain, doom ? 0.8 : 0)
+
+    ramp(effects.orchestralEQ.frequency, profile.eq)
+    ramp(effects.hall.wet, profile.hallWet)
+    ramp(effects.stringChorus.wet, profile.chorusWet)
+    ramp(effects.stringVibrato.depth, profile.vibrato)
+    ramp(effects.subGain.gain, profile.subGain)
+    ramp(effects.voiceReverb.wet, profile.voiceWet)
 }
 
 // play one composer event at a moment in time
-const play = (event, at, sixteenth, isHeld = true) => {
+export const playEvent = (state, event, at, sixteenth, { isHeld = true, held = null, singer = null, onVoiceLayer = null, onWord = null } = {}) => {
+    const { instruments } = state
+    const offset = Math.max(0, at + humanise(event, sixteenth))
     const length = Math.max(0.05, event.length * sixteenth * 0.95)
     const instrument = instruments[event.track]
+    if (!instrument && event.track !== 'kick' && event.track !== 'snare') {
+        return
+    }
     const { drums } = instruments
     switch (event.track) {
         case 'pad':
             // a suspension that resolves mid bar is not held
-            if (isHeld && event.at === 0 && event.length === SIXTEENTHS) {
-                // chords are held until the next bar replaces them
-                heldChord.push(note(event.midi))
-                instrument.triggerAttack(note(event.midi), at, event.velocity)
+            if (isHeld && held && event.at === 0 && event.length === SIXTEENTHS) {
+                held.push(note(event.midi))
+                instrument.triggerAttack(note(event.midi), offset, event.velocity)
             } else {
-                instrument.triggerAttackRelease(note(event.midi), length, at, event.velocity)
+                instrument.triggerAttackRelease(note(event.midi), length, offset, event.velocity)
             }
             break
         case 'kick':
@@ -160,18 +282,16 @@ const play = (event, at, sixteenth, isHeld = true) => {
             instrument.triggerAttackRelease(0.05, at, event.velocity)
             break
         case 'bell':
-            instrument.triggerAttackRelease(note(event.midi), 4, at, event.velocity)
+            instrument.triggerAttackRelease(note(event.midi), 4.5, at, event.velocity)
             break
         default: {
-            const singer = vocal
             const sung = singer && singer.style === 'sung' && event.word !== undefined && singer.melody[event.word]
             if (sung) {
                 // the voice sings this note, so the instrument steps back and doubles it
-                sung.layers.forEach(layer => voiceSound(layer.buffer, at, layer.rate, layer.level))
-                const index = event.word
-                announce(singer.onWord && (() => singer.onWord(index)), at)
+                sung.layers.forEach(layer => onVoiceLayer && onVoiceLayer(layer, at))
+                onWord && onWord(event.word, at)
             }
-            instrument.triggerAttackRelease(note(event.midi), length, at, event.velocity * (sung ? 0.5 : 1))
+            instrument.triggerAttackRelease(note(event.midi), length, offset, event.velocity * (sung ? 0.45 : 1))
         }
     }
 }
@@ -184,7 +304,7 @@ const toBuffer = (samples, sampleRate) => {
 
 // one sound from the voice, sent through its effects
 const voiceSound = (buffer, at, rate = 1, level = 1) => {
-    const source = new Tone.ToneBufferSource({ url: buffer, playbackRate: rate, fadeOut: 0.01 }).connect(effects.voice)
+    const source = new Tone.ToneBufferSource({ url: buffer, playbackRate: rate, fadeOut: 0.01 }).connect(ensemble.effects.voice)
     source.onended = () => {
         sounding = sounding.filter(other => other !== source)
         source.dispose()
@@ -212,43 +332,23 @@ const startSpeaking = (speaker, time) => {
 
 // play the composer events that fall inside one beat of the bar
 const perform = (events, from, time, sixteenth) => {
+    const singer = vocal
     events.forEach(event => {
         if (event.at >= from && event.at < from + 4) {
-            play(event, time + (event.at - from) * sixteenth, sixteenth)
+            playEvent(ensemble, event, time + (event.at - from) * sixteenth, sixteenth, {
+                isHeld: true,
+                held: heldChord,
+                singer,
+                onVoiceLayer: (layer, at) => voiceSound(layer.buffer, at, layer.rate, layer.level),
+                onWord: (index, at) => announce(singer && singer.onWord && (() => singer.onWord(index)), at)
+            })
         }
     })
 }
 
 const releaseChord = time => {
-    heldChord.length && instruments.pad.triggerRelease(heldChord, time)
+    heldChord.length && ensemble.instruments.pad.triggerRelease(heldChord, time)
     heldChord = []
-}
-
-// a change of heart changes the instruments. done at the top of a bar
-// once the old chord has been let go of
-const dress = emotion => {
-    if (emotion === dressed || !TIMBRES[emotion]) {
-        return
-    }
-    dressed = emotion
-    const timbre = TIMBRES[emotion]
-    instruments.pad.set(timbre.pad)
-    instruments.arp.set(timbre.arp)
-    timbre.bass && instruments.bass.set(timbre.bass)
-    timbre.you && instruments.you.set(timbre.you)
-    timbre.them && instruments.them.set(timbre.them)
-}
-
-// the mix follows the mood too
-const colour = (current, seconds = 1) => {
-    const { valence, severity, emotion } = current
-    const darkness = Math.max(0, -valence)
-    effects.filter.frequency.rampTo(9000 - darkness * 6500 + Math.max(0, valence) * 3000, seconds)
-    effects.reverb.wet.rampTo(emotion === 'sad' ? 0.38 : 0.15 + severity * 0.4, seconds)
-    effects.echo.wet.rampTo(emotion === 'frustrated' ? 0.08 : emotion === 'celebrating' ? 0.28 : 0.2, seconds)
-    effects.grit.wet.rampTo(current.doom ? 0.6 : severity * 0.3, seconds)
-    effects.drive.wet.rampTo(current.doom ? 0.35 : severity * 0.12, seconds)
-    effects.demon.gain.rampTo(current.doom ? 0.8 : 0, seconds)
 }
 
 const isSinging = () => !!vocal && vocal.style === 'sung'
@@ -286,11 +386,16 @@ const onBeat = time => {
     }
 
     if (beat === 0) {
+        const previousBpm = composed ? composed.bpm : 0
         composed = compose()
         releaseChord(time)
-        dress(composed.emotion)
-        transport.bpm.setValueAtTime(composed.bpm, time)
-        colour(mood)
+        dressEnsemble(ensemble, composed.emotion)
+        if (!previousBpm || mood.doom || mood.pivot) {
+            transport.bpm.setValueAtTime(composed.bpm, time)
+        } else if (composed.bpm !== previousBpm) {
+            transport.bpm.rampTo(composed.bpm, 0.35, time)
+        }
+        colourEnsemble(ensemble.effects, mood)
         const info = { bar, bpm: composed.bpm, mode: composed.mode.name, key: keyName(mood), feel: composed.feel, emotion: composed.emotion }
         Tone.getDraw().schedule(() => listeners.onBar && listeners.onBar(info), time)
     }
@@ -329,16 +434,43 @@ const onBeat = time => {
     }
 }
 
+// Real-time audio energy (0..1) for reactive visuals
+export const getAudioEnergy = () => {
+    if (!ensemble || !ensemble.effects.waveAnalyser || !ensemble.effects.fftAnalyser) {
+        return { level: 0, bass: 0, mid: 0, high: 0 }
+    }
+    const wave = ensemble.effects.waveAnalyser.getValue()
+    let sum = 0
+    for (let i = 0; i < wave.length; ++i) {
+        sum += wave[i] * wave[i]
+    }
+    const level = Math.min(1, Math.sqrt(sum / wave.length) * 3.2)
+
+    const fft = ensemble.effects.fftAnalyser.getValue()
+    const band = (from, to) => {
+        let total = 0
+        let count = 0
+        for (let i = from; i < Math.min(to, fft.length); ++i) {
+            total += Math.max(0, (fft[i] + 90) / 70)
+            count++
+        }
+        return count ? Math.min(1, total / count) : 0
+    }
+    return {
+        level,
+        bass: band(0, 6),
+        mid: band(6, 22),
+        high: band(22, 48)
+    }
+}
+
 // must be called from a click as browsers do not allow uninvited noise
 export const startAudio = async (callbacks = {}) => {
     await Tone.start()
     listeners = callbacks
-    if (!instruments) {
-        build()
-        // the drums are samples and the reverb needs to work itself out
-        await Promise.all([Tone.loaded(), effects.reverb.ready, effects.hall.ready]).catch(error => {
-            console.warn('Some sounds failed to load', error)
-        })
+    if (!ensemble) {
+        ensemble = buildEnsemble({ offline: false })
+        await ensemble.ready
     }
     const transport = Tone.getTransport()
     transport.stop()
@@ -366,14 +498,11 @@ export const setMood = (nextMood, nextMelody = []) => {
     melodyCursor = 0
     phraseBar = 0
     isNewPhrase = true
-    instruments && colour(mood, 0.4)
+    ensemble && colourEnsemble(ensemble.effects, mood, 0.4)
 }
 
 // A new phrase sung by a voice : one sound per word, on the notes of the
 // melody (see singer.js). The band doubles the tune underneath
-//  onStart : the first beat of the phrase is being heard
-//  onWord  : this word is being sung
-//  onEnd   : the phrase is about to finish, so line up the next one
 export const sing = (nextMood, performance, callbacks = {}) => {
     const notes = performance.melody.map(sung => ({
         ...sung,
@@ -410,23 +539,29 @@ export const hush = () => {
 
 // something dreadful was just said out loud
 export const toll = () => {
-    if (!instruments) {
+    if (!ensemble) {
         return
     }
     const now = Tone.now()
-    instruments.bell.triggerAttackRelease([note(38), note(44)], 4, now, 0.9)
+    const { instruments } = ensemble
+    instruments.bell.triggerAttackRelease([note(38), note(44)], 4.5, now, 0.92)
     instruments.drums.loaded && instruments.drums.triggerAttack(KICK, now, 1)
+    instruments.timpani.triggerAttackRelease(note(38), 1.2, now, 0.85)
 }
 
 const silence = () => {
+    if (!ensemble) {
+        return
+    }
     heldChord = []
-    ;['pad', 'arp', 'you', 'them', 'bell', 'strings', 'spiccato', 'cello', 'horns', 'piano', 'timpani']
+    const { instruments } = ensemble
+    ;['pad', 'arp', 'you', 'them', 'bell', 'strings', 'spiccato', 'cello', 'horns', 'choir', 'sub', 'piano', 'timpani']
         .forEach(name => instruments[name].releaseAll())
     instruments.bass.triggerRelease()
 }
 
 export const pauseAudio = () => {
-    if (!instruments) {
+    if (!ensemble) {
         return
     }
     Tone.getTransport().pause()
@@ -437,11 +572,11 @@ export const pauseAudio = () => {
 }
 
 export const resumeAudio = () => {
-    instruments && Tone.getTransport().start()
+    ensemble && Tone.getTransport().start()
 }
 
 export const stopAudio = () => {
-    if (!instruments) {
+    if (!ensemble) {
         return
     }
     const transport = Tone.getTransport()
@@ -454,7 +589,7 @@ export const stopAudio = () => {
 
 // stop the band and play the closing chords. resolves when they have rung out
 export const playEnding = overall => new Promise(resolve => {
-    if (!instruments) {
+    if (!ensemble) {
         return resolve()
     }
     const transport = Tone.getTransport()
@@ -466,10 +601,15 @@ export const playEnding = overall => new Promise(resolve => {
     const ending = composeEnding(overall)
     const sixteenth = 60 / ending.bpm / 4
     const isBad = overall.balance < -0.2
-    dress(ending.emotion)
+    dressEnsemble(ensemble, ending.emotion)
     const start = Tone.now() + 0.1
-    colour({ valence: Math.max(-1, Math.min(1, overall.balance * 1.6)), severity: isBad ? 0.8 : 0, doom: isBad }, 0.2)
-    ending.events.forEach(event => play(event, start + event.at * sixteenth, sixteenth, false))
+    colourEnsemble(ensemble.effects, {
+        valence: Math.max(-1, Math.min(1, overall.balance * 1.6)),
+        severity: isBad ? 0.8 : 0,
+        doom: isBad,
+        emotion: ending.emotion
+    }, 0.25)
+    ending.events.forEach(event => playEvent(ensemble, event, start + event.at * sixteenth, sixteenth, { isHeld: false }))
     const seconds = ending.bars * SIXTEENTHS * sixteenth
     setTimeout(resolve, (seconds + 3.6) * 1000)
 })

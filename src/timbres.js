@@ -11,31 +11,41 @@
 // changes their register, articulation, dynamics and density instead.
 export const ORCHESTRA = {
     strings: {
-        oscillator: { type: 'fatcustom', partials: [1, 0.55, 0.34, 0.2, 0.12, 0.08, 0.04], count: 3, spread: 9 },
-        envelope: { attack: 0.65, decay: 0.4, sustain: 0.8, release: 0.85 },
-        volume: -17
+        oscillator: { type: 'fatcustom', partials: [1, 0.62, 0.38, 0.22, 0.13, 0.07, 0.035], count: 4, spread: 11 },
+        envelope: { attack: 0.72, decay: 0.45, sustain: 0.82, release: 1.35 },
+        volume: -16
     },
     spiccato: {
-        oscillator: { type: 'custom', partials: [1, 0.55, 0.35, 0.18, 0.1] },
-        envelope: { attack: 0.015, decay: 0.14, sustain: 0.08, release: 0.1 },
-        volume: -20
+        oscillator: { type: 'custom', partials: [1, 0.58, 0.36, 0.18, 0.09] },
+        envelope: { attack: 0.012, decay: 0.15, sustain: 0.06, release: 0.11 },
+        volume: -19
     },
     cello: {
-        oscillator: { type: 'fatcustom', partials: [1, 0.65, 0.4, 0.24, 0.14, 0.08], count: 2, spread: 5 },
-        envelope: { attack: 0.16, decay: 0.35, sustain: 0.75, release: 0.6 },
-        volume: -17
+        oscillator: { type: 'fatcustom', partials: [1, 0.72, 0.44, 0.26, 0.14, 0.07], count: 3, spread: 7 },
+        envelope: { attack: 0.22, decay: 0.4, sustain: 0.78, release: 0.95 },
+        volume: -15
     },
     horns: {
-        oscillator: { type: 'custom', partials: [1, 0.75, 0.45, 0.2, 0.08, 0.025] },
-        envelope: { attack: 0.18, decay: 0.3, sustain: 0.65, release: 0.65 },
-        volume: -20
+        oscillator: { type: 'fatcustom', partials: [1, 0.8, 0.48, 0.22, 0.09, 0.03], count: 2, spread: 6 },
+        envelope: { attack: 0.24, decay: 0.35, sustain: 0.68, release: 0.9 },
+        volume: -18
+    },
+    choir: {
+        oscillator: { type: 'fatcustom', partials: [1, 0.32, 0.42, 0.14, 0.08, 0.03], count: 3, spread: 16 },
+        envelope: { attack: 1.1, decay: 0.6, sustain: 0.72, release: 1.8 },
+        volume: -21
+    },
+    sub: {
+        oscillator: { type: 'sine' },
+        envelope: { attack: 0.55, decay: 0.4, sustain: 0.9, release: 1.6 },
+        volume: -11
     },
     timpani: {
-        pitchDecay: 0.025,
-        octaves: 0.45,
+        pitchDecay: 0.03,
+        octaves: 0.5,
         oscillator: { type: 'sine' },
-        envelope: { attack: 0.002, decay: 0.8, sustain: 0, release: 0.6 },
-        volume: -15
+        envelope: { attack: 0.002, decay: 1.1, sustain: 0, release: 0.85 },
+        volume: -13
     }
 }
 

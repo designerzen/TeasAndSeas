@@ -32,7 +32,24 @@ body {
   color:var(--ink);
   transition: background-color $mood ease-out, color $mood ease-out;
 }
+#stage{
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity $mood ease-out;
+
+  &.active{
+    opacity: 1;
+  }
+}
+
 main{
+  position: relative;
+  z-index: 1;
   padding: $padding;
   max-width: 72rem;
   margin:0 auto;
@@ -165,6 +182,26 @@ progress{
   padding:$padding;
   margin-top:$padding;
   order:10;
+
+  .feedback-row{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap:$padding;
+  }
+
+  #export-cancel{
+    padding: 4px 12px;
+    font-size: 0.8rem;
+    border-color: black;
+    color: black;
+
+    &:hover,
+    &:focus-visible{
+      background: black;
+      color: white;
+    }
+  }
 }
 
 #warning{
@@ -485,20 +522,21 @@ progress{
   // every word waits its turn in the dark...
   .word{
     display: inline-block;
-    opacity:0.3;
-    transition: opacity 120ms ease-out, color 120ms ease-out, text-shadow 240ms ease-out;
+    opacity:0.28;
+    transition: opacity 150ms ease-out, color 150ms ease-out, text-shadow 260ms ease-out, transform 180ms ease-out;
   }
 
   // ...stays lit once it has been said...
   .sung{
-    opacity:0.85;
+    opacity:0.86;
   }
 
   // ...and shines while it is being said
   .now{
     opacity:1;
     color:var(--accent);
-    text-shadow: 0 0 0.6em var(--accent);
+    transform: translateY(-0.04em);
+    text-shadow: 0 0 0.7em var(--accent), 0 0 0.2em var(--accent);
   }
 
   .happy{

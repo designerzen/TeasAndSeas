@@ -3,13 +3,13 @@ import { analyse } from './analyser'
 import { elements } from './elements'
 import { presets, groups } from './presets'
 import { composeMelody, blendMood } from './composer'
-import { startAudio, stopAudio, pauseAudio, resumeAudio, playEnding, setMood, setVolume, toll, sing, speak, hush } from './audio'
+import { startAudio, stopAudio, pauseAudio, resumeAudio, playEnding, setMood, setVolume, toll, sing, speak, hush, getAudioEnergy } from './audio'
 import { say, stopSpeaking, onVoicesReady, tame } from './speech'
 import { VOICES, findVoice, loadVoice } from './voices'
 import { arrangeSpoken, studySpoken } from './singer'
 import { downloadMidi } from './midi'
 import { estimateWordSeconds } from './text'
-import { showPhrase, showWord, paintMood, clearMood, pulse, drawStrip, phraseAt, colourFor } from './visuals'
+import { showPhrase, showWord, paintMood, clearMood, pulse, drawStrip, phraseAt, colourFor, startStage, stopStage, triggerImpact } from './visuals'
 import { showElement, hideElement, remember, recall, toCSS } from './utils'
 
 // Settings
@@ -43,6 +43,7 @@ let timer
 let take = 0
 // performances of the phrases that are coming up, prepared while the current one plays
 let studies = {}
+let exportController = null
 
 // Set the status of the indicator
 const setStatus = (status, percent) => {
@@ -69,6 +70,85 @@ const describeLength = phrases => {
 // to allow the user to play the song on their synths at home
 const download = () => {
     analysis && downloadMidi(analysis, name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'contract')
+}
+
+const setExportBusy = busy => {
+    ;[elements.exportVideoButton, elements.exportAudioButton, elements.verdictExportVideo, elements.verdictExportAudio]
+        .forEach(button => {
+            if (button) button.disabled = busy
+        })
+    elements.exportCancelButton && (elements.exportCancelButton.hidden = !busy)
+}
+
+// Prepare buffer-based narration for offline audio/video export when enabled
+const renderExportVoices = async (signal, onStatus) => {
+    const voiceId = elements.voice.value
+    if (!elements.narration.checked || !findVoice(voiceId)) {
+        return null
+    }
+    const voice = await fetchVoice(voiceId)
+    const performances = []
+    let prevMood = null
+    for (let i = 0; i < analysis.phrases.length; ++i) {
+        if (signal.aborted) {
+            throw new DOMException('Export cancelled', 'AbortError')
+        }
+        const phrase = analysis.phrases[i]
+        const currentMood = blendMood(prevMood, phrase)
+        prevMood = currentMood
+        onStatus(`Synthesising voice (${i + 1}/${analysis.phrases.length})…`, Math.round(((i + 1) / analysis.phrases.length) * 18))
+        const perf = voice.style === 'sung'
+            ? await voice.arrange(phrase, currentMood, pace(phrase))
+            : await voice
+                .render(tame(phrase.words.map(word => word.text).join(' ')), { speed: pace(phrase), who: phrase.beneficiary })
+                .then(sound => arrangeSpoken(studySpoken(sound, phrase), currentMood))
+        performances.push(perf)
+    }
+    return performances
+}
+
+const runExport = async kind => {
+    if (!analysis || exportController) {
+        return
+    }
+    exportController = new AbortController()
+    const { signal } = exportController
+    setExportBusy(true)
+
+    try {
+        const rate = Number(elements.rate.value)
+        const voicePerformances = await renderExportVoices(signal, setStatus)
+        if (signal.aborted) {
+            throw new DOMException('Export cancelled', 'AbortError')
+        }
+        const { exportAudio, exportVideo } = await import('./export-media')
+        if (kind === 'video') {
+            await exportVideo(analysis, {
+                title: name,
+                rate,
+                voicePerformances,
+                signal,
+                onStatus: setStatus
+            })
+        } else {
+            await exportAudio(analysis, {
+                title: name,
+                rate,
+                voicePerformances,
+                onStatus: setStatus
+            })
+        }
+        setTimeout(() => !exportController && clearStatus(), 1200)
+    } catch (error) {
+        if (error && error.name === 'AbortError') {
+            clearStatus()
+        } else {
+            fail(error)
+        }
+    } finally {
+        exportController = null
+        setExportBusy(false)
+    }
 }
 
 // we hide the selections and show the presentation
@@ -164,6 +244,7 @@ const reach = (phrase, wordIndex) => {
     const now = Date.now()
     if (phrase.words[wordIndex].trigger && now - lastToll > TOLL_GAP) {
         lastToll = now
+        triggerImpact()
         toll()
     }
 }
@@ -345,6 +426,7 @@ const run = async (from = 0) => {
     showElement(elements.controls)
     elements.words.classList.remove('finished')
     elements.words.classList.add('playing')
+    startStage(getAudioEnergy)
 
     position = from - 1
     mood = null
@@ -393,6 +475,7 @@ const seek = index => {
 const stop = () => {
     interrupt()
     stopAudio()
+    stopStage()
     isPlaying = false
     isPaused = false
     elements.words.classList.remove('playing')
@@ -604,11 +687,16 @@ export const init = () => {
     elements.controls.addEventListener('toggle', redrawStrip)
 
     /////////////////////////////////////////////////////////////////////////////////////
-    // EVENT : Download button
+    // EVENT : Download & media export buttons
     // (requires a text to already be loaded)
     /////////////////////////////////////////////////////////////////////////////////////
     elements.downloadButton.addEventListener('click', download)
     elements.verdictDownload.addEventListener('click', download)
+    elements.exportVideoButton.addEventListener('click', () => runExport('video'))
+    elements.exportAudioButton.addEventListener('click', () => runExport('audio'))
+    elements.verdictExportVideo.addEventListener('click', () => runExport('video'))
+    elements.verdictExportAudio.addEventListener('click', () => runExport('audio'))
+    elements.exportCancelButton.addEventListener('click', () => exportController && exportController.abort())
 
     /////////////////////////////////////////////////////////////////////////////////////
     // EVENT : Settings

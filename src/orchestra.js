@@ -80,8 +80,27 @@ export const orchestrate = ({ events, emotion, bar = 0, form = 'statement', leng
             const chord = chordAt(at)
             if (!chord.length) return
             const midi = register(i && !driving ? chord[0] : rootAt(start), 36)
-            add('cello', midi, at, Math.min(dark ? 16 : 8, changeAfter(at) - at), 0.37 * swell)
+            add('cello', midi, at, Math.min(dark ? 16 : 8, changeAfter(at) - at), 0.39 * swell)
         })
+
+        // Deep sub-octave foundation gives doom, grief and tension real physical gravity.
+        if (dark || emotion === 'frustrated' || (emotion === 'sad' && form !== 'contrast') || (ending && dark)) {
+            const subRoot = register(rootAt(start), 24)
+            add('sub', subRoot, start, Math.min(16, length - start), (dark ? 0.62 : 0.34) * swell)
+        }
+
+        // Ethereal choir veil floats above high celebration, grief and cavernous doom.
+        if (dark || emotion === 'celebrating' || (emotion === 'sad' && form !== 'contrast')) {
+            const chord = chordAt(start)
+            if (chord.length) {
+                const top = chord[chord.length - 1]
+                const base = dark ? 48 : emotion === 'sad' ? 60 : 67
+                add('choir', register(top, base), start, Math.min(16, changeAfter(start) - start), (dark ? 0.36 : 0.28) * swell)
+                if (chord.length > 1 && (dark || emotion === 'celebrating')) {
+                    add('choir', register(chord[0], dark ? 43 : 60), start, Math.min(16, changeAfter(start) - start), 0.24 * swell)
+                }
+            }
+        }
 
         // Short bows supply propulsion in action scenes, then disappear in
         // the contrast section. Their 3+3+2 accents work against the main beat.

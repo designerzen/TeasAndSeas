@@ -3,44 +3,110 @@
 // all take their cue from the same scores as the music
 
 import { elements } from './elements'
-import { mixColours, toCSS, clamp, prefersReducedMotion } from './utils'
-
-// the room at its most neutral, most generous and most hostile
-const PALETTE = {
-    background: { calm: [14, 17, 24], good: [10, 62, 56], bad: [58, 6, 14], doom: [6, 0, 2] },
-    ink: { calm: [226, 230, 240], good: [255, 246, 220], bad: [255, 220, 220], doom: [255, 236, 236] },
-    accent: { calm: [143, 163, 199], good: [255, 209, 102], bad: [255, 82, 82], doom: [255, 24, 48] }
-}
-
-const shade = (tones, mood) => {
-    const base = mood.valence >= 0
-        ? mixColours(tones.calm, tones.good, mood.valence)
-        : mixColours(tones.calm, tones.bad, -mood.valence)
-    return mood.doom ? mixColours(base, tones.doom, 0.7) : base
-}
+import { toCSS, clamp, prefersReducedMotion } from './utils'
+import { PALETTE, shadeColour, drawAtmosphere } from './stage-renderer'
 
 // the colour of a single phrase or word on the scale of bad to good
-export const colourFor = (valence, doom = false) => shade(PALETTE.accent, { valence: clamp(valence, -1, 1), doom })
+export const colourFor = (valence, doom = false) => shadeColour(PALETTE.accent, { valence: clamp(valence, -1, 1), doom })
+
+// Live atmospheric stage state
+let stageFrame = null
+let energyProvider = () => ({ level: 0, bass: 0, mid: 0, high: 0 })
+let targetMood = { valence: 0, severity: 0, doom: false, emotion: 'calm' }
+let liveMood = { valence: 0, severity: 0, doom: false, emotion: 'calm' }
+let beatPulse = 0
+let shockwave = 0
+let stageStart = 0
 
 // redecorate the room
 export const paintMood = mood => {
+    targetMood = {
+        valence: clamp(mood.valence || 0, -1, 1),
+        severity: clamp(mood.severity || 0, 0, 1),
+        doom: !!mood.doom,
+        emotion: mood.emotion || (mood.doom ? 'doom' : 'calm')
+    }
     const { style, classList } = document.documentElement
-    const accent = shade(PALETTE.accent, mood)
-    style.setProperty('--background', toCSS(shade(PALETTE.background, mood)))
-    style.setProperty('--ink', toCSS(shade(PALETTE.ink, mood)))
+    const accent = shadeColour(PALETTE.accent, targetMood)
+    style.setProperty('--background', toCSS(shadeColour(PALETTE.background, targetMood)))
+    style.setProperty('--ink', toCSS(shadeColour(PALETTE.ink, targetMood)))
     style.setProperty('--accent', toCSS(accent))
-    style.setProperty('--glow', toCSS(accent, 0.12 + mood.severity * 0.25))
+    style.setProperty('--glow', toCSS(accent, 0.14 + targetMood.severity * 0.28))
     // the worse it gets the heavier the type
-    style.setProperty('--weight', Math.round(mood.doom ? 900 : 480 - mood.valence * 160 + mood.severity * 200))
-    classList.toggle('doom', !!mood.doom)
-    classList.toggle('good', mood.valence > 0.15)
-    classList.toggle('bad', mood.valence < -0.15)
+    style.setProperty('--weight', Math.round(targetMood.doom ? 900 : 480 - targetMood.valence * 160 + targetMood.severity * 200))
+    classList.toggle('doom', !!targetMood.doom)
+    classList.toggle('good', targetMood.valence > 0.15)
+    classList.toggle('bad', targetMood.valence < -0.15)
 }
 
 export const clearMood = () => {
+    stopStage()
+    targetMood = { valence: 0, severity: 0, doom: false, emotion: 'calm' }
+    liveMood = { ...targetMood }
     const { style, classList } = document.documentElement
     ;['--background', '--ink', '--accent', '--glow', '--weight'].forEach(name => style.removeProperty(name))
     classList.remove('doom', 'good', 'bad')
+}
+
+export const triggerImpact = () => {
+    shockwave = 1
+}
+
+export const startStage = (getEnergy = energyProvider) => {
+    energyProvider = getEnergy
+    const canvas = elements.stage
+    if (!canvas) return
+    canvas.classList.add('active')
+    if (stageFrame !== null) return
+    stageStart = performance.now()
+
+    const render = now => {
+        stageFrame = requestAnimationFrame(render)
+        const ratio = Math.min(window.devicePixelRatio || 1, 2)
+        const width = window.innerWidth
+        const height = window.innerHeight
+        if (!width || !height) return
+        if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+            canvas.width = Math.round(width * ratio)
+            canvas.height = Math.round(height * ratio)
+        }
+        const ctx = canvas.getContext('2d')
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+
+        // Smoothly glide visual mood toward the target mood
+        liveMood.valence += (targetMood.valence - liveMood.valence) * 0.06
+        liveMood.severity += (targetMood.severity - liveMood.severity) * 0.06
+        liveMood.doom = targetMood.doom
+        liveMood.emotion = targetMood.emotion
+
+        beatPulse *= 0.90
+        shockwave *= 0.93
+
+        drawAtmosphere(ctx, width, height, {
+            time: (now - stageStart) / 1000,
+            mood: liveMood,
+            energy: energyProvider(),
+            beatPulse,
+            shockwave,
+            reducedMotion: prefersReducedMotion()
+        })
+    }
+    stageFrame = requestAnimationFrame(render)
+}
+
+export const stopStage = () => {
+    if (stageFrame !== null) {
+        cancelAnimationFrame(stageFrame)
+        stageFrame = null
+    }
+    beatPulse = 0
+    shockwave = 0
+    const canvas = elements.stage
+    if (canvas) {
+        canvas.classList.remove('active')
+        const ctx = canvas.getContext('2d')
+        ctx && ctx.clearRect(0, 0, canvas.width, canvas.height)
+    }
 }
 
 const wordClasses = word => {
@@ -129,6 +195,7 @@ export const showWord = wordIndex => {
 
 // a nudge on every beat
 export const pulse = (beat, heavy) => {
+    beatPulse = beat === 0 ? (heavy ? 1 : 0.72) : 0.36
     elements.ticker.classList.toggle('tick', beat % 2 === 0)
     elements.ticker.classList.toggle('tock', beat % 2 === 1)
     if (prefersReducedMotion() || !elements.ticker.animate) {

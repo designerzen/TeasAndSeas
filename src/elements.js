@@ -15,6 +15,7 @@ export const elements = {
     title: find("title"),
     duration: find("duration"),
     // gadgets
+    stage: find("stage"),
     busy: find("busy"),
     progress: find("progress"),
     strip: find("strip"),
@@ -31,6 +32,9 @@ export const elements = {
     uploadField: find("uploader"),
     pasteButton: find("paste-go"),
     downloadButton: find("download"),
+    exportVideoButton: find("export-video"),
+    exportAudioButton: find("export-audio"),
+    exportCancelButton: find("export-cancel"),
     pauseButton: find("pause"),
     previousButton: find("previous"),
     nextButton: find("next"),
@@ -45,6 +49,8 @@ export const elements = {
     verdictBest: find("verdict-best"),
     verdictBestSection: find("verdict-best-section"),
     verdictDownload: find("verdict-download"),
+    verdictExportVideo: find("verdict-export-video"),
+    verdictExportAudio: find("verdict-export-audio"),
     againButton: find("again"),
     anotherButton: find("another")
 }

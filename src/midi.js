@@ -121,7 +121,10 @@ export const createMidi = analysis => {
         }
         bar.events.forEach(event => {
             const isDrum = event.track in DRUM_NOTES
-            const id = isDrum ? 'drums' : event.track
+            const id = isDrum ? 'drums'
+                : event.track === 'sub' ? 'bass'
+                : event.track === 'choir' ? 'strings'
+                : event.track
             const { channel } = TRACKS[id]
             const note = isDrum ? DRUM_NOTES[event.track] : event.midi
             const start = tick + Math.round(event.at * TICKS_PER_SIXTEENTH)
