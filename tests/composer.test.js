@@ -234,7 +234,10 @@ describe('midi', () => {
         const text = (from, length) => String.fromCharCode(...bytes.slice(from, from + length))
         expect(text(0, 4)).toBe('MThd')
         const tracks = (bytes[10] << 8) | bytes[11]
-        expect(tracks).toBe(14)
+        expect(tracks).toBe(17)
+        for (const part of ['First violins', 'Tremolo strings', 'Choir']) {
+            expect(Buffer.from(bytes).includes(part)).toBe(true)
+        }
 
         // walk the chunks : every track must be exactly as long as it claims
         let offset = 14

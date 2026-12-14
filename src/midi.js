@@ -18,6 +18,9 @@ const TRACKS = {
     them: { name: 'Them', channel: 3, program: 61 },
     bell: { name: 'Doom bell', channel: 4, program: 14 },
     strings: { name: 'Legato strings', channel: 6, program: 48 },
+    violin: { name: 'First violins', channel: 13, program: 40 },
+    tremolo: { name: 'Tremolo strings', channel: 14, program: 44 },
+    choir: { name: 'Choir', channel: 15, program: 52 },
     piano: { name: 'Grand piano', channel: 7, program: 0 },
     cello: { name: 'Cello', channel: 8, program: 42 },
     horns: { name: 'French horns', channel: 10, program: 60 },
@@ -120,10 +123,11 @@ export const createMidi = analysis => {
             })
         }
         bar.events.forEach(event => {
+            if (event.bowed) return
             const isDrum = event.track in DRUM_NOTES
             const id = isDrum ? 'drums'
                 : event.track === 'sub' ? 'bass'
-                : event.track === 'choir' ? 'strings'
+                : event.tremolo ? 'tremolo'
                 : event.track
             const { channel } = TRACKS[id]
             const note = isDrum ? DRUM_NOTES[event.track] : event.midi

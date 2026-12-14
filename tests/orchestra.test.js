@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { composeBar, composeEnding, blendMood } from '../src/composer'
 import { pianoSamples, PIANO_SAMPLE_RATE } from '../src/piano'
 import { detectPitch, midiToHz } from '../src/pitch'
+import { bowSample } from '../src/strings'
 
 const mood = (valence, severity = 0, extra = {}) => blendMood(null, {
     valence, severity, doom: severity >= 0.6, pivot: false, beneficiary: 'neutral', ...extra
@@ -9,6 +10,49 @@ const mood = (valence, severity = 0, extra = {}) => blendMood(null, {
 const notes = (score, track) => score.events.filter(event => event.track === track)
 
 describe('cinematic orchestra', () => {
+    test('violins lift over descending cellos, then sigh over rising cellos', () => {
+        for (const [valence, direction] of [[0.8, 1], [0.3, 1], [-0.8, -1]]) {
+            const score = composeBar({ bar: 0, mood: mood(valence) })
+            const contour = track => {
+                const line = notes(score, track)
+                return Math.sign(line.at(-1).midi - line[0].midi)
+            }
+            expect(contour('violin')).toBe(direction)
+            expect(contour('cello')).toBe(-direction)
+        }
+    })
+
+    test('tremolo marks tension and the contrasting section leaves space for cello', () => {
+        const crisis = composeBar({ mood: mood(-0.9, 0.8), bar: 0 })
+        expect(notes(crisis, 'violin').every(note => note.tremolo)).toBe(true)
+        const calm = composeBar({ mood: mood(0), bar: 0 })
+        expect(calm.events.some(note => note.tremolo)).toBe(false)
+        expect(notes(calm, 'kick')).toHaveLength(0)
+        const contrast = composeBar({ mood: mood(0.8), bar: 16 })
+        expect(notes(contrast, 'violin')).toHaveLength(0)
+        expect(notes(contrast, 'cello')).toHaveLength(2)
+        expect(notes(contrast, 'kick')).toHaveLength(0)
+    })
+
+    test('handed-off pad notes always have a matching bow and the remaining synth fits its voice budget', () => {
+        for (const current of [mood(0.8), mood(0.3), mood(0), mood(-0.3), mood(-0.8), mood(-0.6, 0.5), mood(-0.9, 0.8)]) {
+            for (let bar = 0; bar < 32; ++bar) {
+                const score = composeBar({ bar, mood: current })
+                const pads = notes(score, 'pad')
+                const strings = notes(score, 'strings')
+                for (const pad of pads.filter(note => note.bowed)) {
+                    expect(strings.some(note => note.at === pad.at && note.length === pad.length &&
+                        (note.midi - pad.midi) % 12 === 0)).toBe(true)
+                }
+                for (let beat = 0; beat < 16; beat += 4) {
+                    const active = note => note.at <= beat && note.at + note.length > beat
+                    expect(pads.filter(note => !note.bowed && active(note)).length).toBeLessThanOrEqual(4)
+                    expect(strings.filter(active).length).toBeLessThanOrEqual(2)
+                }
+            }
+        }
+    })
+
     test('piano, cello and bowed strings accompany every emotion within score bounds', () => {
         const moods = [mood(0.8), mood(0.3), mood(0), mood(-0.3), mood(-0.8), mood(-0.6, 0.5), mood(-0.9, 0.8)]
         for (const current of moods) {
@@ -71,6 +115,17 @@ describe('cinematic orchestra', () => {
         }
         const unresolved = composeEnding({ balance: 0 })
         expect(notes(unresolved, 'horns')).toHaveLength(0)
+    })
+})
+
+describe('bow recordings', () => {
+    test('selects the right section, offset and transposition for each articulation', () => {
+        const sample = (track, midi, tremolo = false) => bowSample({ track, midi, tremolo })
+        expect(sample('cello', 36)).toMatchObject({ start: 0, end: 2.5, rate: 1 })
+        expect(sample('strings', 48).start).toBe(17.5)
+        expect(sample('violin', 73)).toMatchObject({ start: 35, rate: 2 ** (1 / 12) })
+        expect(sample('violin', 55, true).start).toBe(45)
+        expect(sample('spiccato', 66)).toEqual({ start: 61.5, end: 62, rate: 1, short: true })
     })
 })
 

@@ -538,6 +538,20 @@ const DRUMS = {
     [FEEL_CALM]: { kick: [[0, 0.6]], snare: [], hat: [[4, 0.25], [12, 0.25]] }
 }
 
+// Keep the full harmony in the score. Where the violas already sustain
+// a pitch, let them carry it alone instead of allocating another synth.
+const addOrchestra = (events, options) => {
+    const orchestra = orchestrate({ events, ...options })
+    const strings = orchestra.filter(event => event.track === 'strings')
+    for (const event of events) {
+        if (event.track === 'pad' && strings.some(bow => bow.at === event.at &&
+            bow.length === event.length && (bow.midi - event.midi) % 12 === 0)) {
+            event.bowed = true
+        }
+    }
+    events.push(...orchestra)
+}
+
 // One bar of music for the mood.
 //  bar          : bar number since the song began (drives the chord sequence)
 //  phraseBar    : bar number since this phrase began
@@ -677,24 +691,25 @@ export const composeBar = ({ bar, phraseBar = 0, mood, melody = [], melodyCursor
     }
 
     // DRUMS : with cellular-automaton ghost notes and four-bar turnarounds
-    const drums = DRUMS[feel]
+    const intimate = emotion === 'sad' || (emotion === 'calm' && bar % 4 < 2)
+    const drums = intimate || (form.role === 'contrast' && !isDoom) ? {} : DRUMS[feel]
     Object.keys(drums).forEach(drum => {
         drums[drum].forEach(([at, velocity]) => add(drum, 0, at, 1, velocity))
     })
-    if (feel !== FEEL_CALM && chance(bar * 7 + 3) > 0.6) {
+    if (drums.kick && feel !== FEEL_CALM && chance(bar * 7 + 3) > 0.6) {
         add('kick', 0, 14, 1, 0.4)
     }
-    if (bar % 4 === 3 && feel !== FEEL_DOOM && feel !== FEEL_CALM) {
+    if (drums.snare && bar % 4 === 3 && feel !== FEEL_DOOM && feel !== FEEL_CALM) {
         add('snare', 0, 14, 1, 0.5)
         add('snare', 0, 15, 1, 0.7)
     }
 
     // the bell tolls as each exploitative phrase begins, and echoes every two bars in deep doom
     if (isDoom && phraseBar === 0) {
-        add('bell', ROOT - 12, 0, 16, 1)
-        add('bell', ROOT - 6, 0, 16, 0.7)
+        add('bell', tonic - 12, 0, 16, 1)
+        add('bell', tonic - 6, 0, 16, 0.7)
     } else if (isDoom && phraseBar > 0 && phraseBar % 2 === 0) {
-        add('bell', ROOT - 12, 0, 12, 0.65)
+        add('bell', tonic - 12, 0, 12, 0.65)
     }
 
     // MELODY & CONTEXTUAL COUNTERMELODY : whoever is winning gets to sing
@@ -774,10 +789,13 @@ export const composeBar = ({ bar, phraseBar = 0, mood, melody = [], melodyCursor
         }
     }
 
-    events.push(...orchestrate({ events, emotion, bar, form: form.role }))
+    addOrchestra(events, { emotion, bar, form: form.role })
     // Make room for the orchestra and narration in the electronic rhythm bed.
     events.forEach(event => {
-        if (event.track === 'pad' || event.track === 'arp') event.velocity *= 0.55
+        if (event.track === 'pad') event.velocity *= isDoom ? 0.32 : 0.42
+        if (event.track === 'arp') event.velocity *= form.role === 'contrast' ? 0.25 : 0.5
+        if (event.track === 'bass') event.velocity *= intimate ? 0.42 : 0.78
+        if (event.track === 'kick') event.velocity *= 0.74
         if (event.track === 'hat' || event.track === 'snare') event.velocity *= 0.55
     })
     return { events, mode, feel, emotion, form: form.role, key: mood.key || 0, bpm: tempoFor(mood), chord }
@@ -790,7 +808,7 @@ export const composeEnding = overall => {
     const events = []
     const add = (track, midi, at, length, velocity) => events.push({ track, midi, at, length, velocity })
     const finish = (emotion, endingMode, bpm) => {
-        events.push(...orchestrate({ events, emotion, length: 32, ending: true }))
+        addOrchestra(events, { emotion, length: 32, ending: true })
         return { events, mode: endingMode, emotion, bpm, bars: 2 }
     }
 

@@ -55,7 +55,7 @@ export const arrangeSung = (voice, phrase, mood, pace = 1) => {
                 sampleRate: sound.sampleRate,
                 // the last few cents that the synthesiser could not manage itself
                 rate: tuningRate(sound.hz, target, 2),
-                level
+                level: level * 0.56
             }
         }
 

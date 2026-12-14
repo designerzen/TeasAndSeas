@@ -15,7 +15,7 @@ import {
     getFirstEncodableVideoCodec,
     getFirstEncodableAudioCodec
 } from 'mediabunny'
-import { composeBar, composeMelody, composeEnding, blendMood, SIXTEENTHS, FEEL_DOOM } from './composer'
+import { composeBar, composeMelody, composeEnding, blendMood, tonicFor, SIXTEENTHS, FEEL_DOOM } from './composer'
 import { buildEnsemble, dressEnsemble, colourEnsemble, playEvent } from './audio'
 import { barsFor } from './midi'
 import { estimateWordSeconds } from './text'
@@ -139,7 +139,7 @@ export const buildExportTimeline = (analysis, {
         words.forEach(w => {
             if (w.trigger && w.start - lastToll >= TOLL_GAP_SECONDS) {
                 lastToll = w.start
-                impacts.push({ time: w.start })
+                impacts.push({ time: w.start, root: tonicFor(mood) - 12 })
             }
         })
 
@@ -248,7 +248,7 @@ export const computeEnergyTimeline = (audioBuffer, fps) => {
 
 // Render the full soundtrack offline using the exact same Tone.js orchestral & band engine
 export const renderOfflineAudio = async (timeline, { voicePerformances = null, sampleRate = 44100 } = {}) => {
-    const toneBuffer = await Tone.Offline(async () => {
+    const toneBuffer = await Tone.Offline(async context => {
         const state = buildEnsemble({ offline: true })
         await state.ready
 
@@ -258,16 +258,23 @@ export const renderOfflineAudio = async (timeline, { voicePerformances = null, s
             return buffer
         }
 
-        // Schedule every bar
-        timeline.bars.forEach(entry => {
-            dressEnsemble(state, entry.composed.emotion)
+        // Tone's instrument setters are immediate. Change them on the offline
+        // clock, before the first attack of each bar. Otherwise every phrase
+        // inherits the closing cadence's timbre, including its release times.
+        const scheduleBar = entry => {
+            const dress = () => dressEnsemble(state, entry.composed.emotion)
+            if (entry.start === 0) dress()
+            else context.setTimeout(dress, entry.start)
             colourEnsemble(state.effects, entry.mood, 0, entry.start)
-
-            const perf = voicePerformances && voicePerformances[entry.phraseIndex]
-            const singer = perf && perf.style === 'sung' ? perf : null
+            const singer = voicePerformances?.[entry.phraseIndex]
 
             entry.composed.events.forEach(event => {
                 const at = entry.start + event.at * entry.sixteenth
+                // MonoSynth bakes its envelope into the attack immediately.
+                if (event.track === 'bass' && at > 0) {
+                    context.setTimeout(() => playEvent(state, event, at, entry.sixteenth), at)
+                    return
+                }
                 playEvent(state, event, at, entry.sixteenth, {
                     isHeld: false,
                     singer,
@@ -282,7 +289,8 @@ export const renderOfflineAudio = async (timeline, { voicePerformances = null, s
                     }
                 })
             })
-        })
+        }
+        timeline.bars.forEach(scheduleBar)
 
         // Schedule spoken voice buffers (Kokoro / Piper) once per phrase
         if (voicePerformances) {
@@ -307,19 +315,14 @@ export const renderOfflineAudio = async (timeline, { voicePerformances = null, s
 
         // Schedule trigger-word bells & timpani impacts
         timeline.impacts.forEach(impact => {
-            const bellHz1 = Tone.Frequency(38, 'midi').toFrequency()
-            const bellHz2 = Tone.Frequency(44, 'midi').toFrequency()
+            const bellHz1 = Tone.Frequency(impact.root, 'midi').toFrequency()
+            const bellHz2 = Tone.Frequency(impact.root + 6, 'midi').toFrequency()
             state.instruments.bell.triggerAttackRelease([bellHz1, bellHz2], 4.5, impact.time, 0.9)
             state.instruments.timpani.triggerAttackRelease(bellHz1, 1.2, impact.time, 0.85)
         })
 
         // Schedule closing cadence
-        const { ending } = timeline
-        dressEnsemble(state, ending.composed.emotion)
-        colourEnsemble(state.effects, ending.mood, 0, ending.start)
-        ending.composed.events.forEach(event => {
-            playEvent(state, event, ending.start + event.at * ending.sixteenth, ending.sixteenth, { isHeld: false })
-        })
+        scheduleBar(timeline.ending)
     }, timeline.totalDuration, 2, sampleRate)
 
     return toneBuffer.get()

@@ -13,6 +13,22 @@ const PIANO_PATTERNS = {
     doom: [0]
 }
 
+// The same little two-note call changes direction and articulation with the
+// terms. Each gesture is [onset, destination register, relative emphasis].
+// Snap the contour to the sounding harmony, including any borrowed chord.
+const VIOLIN = {
+    celebrating: [[2, 69, 0.72], [6, 74, 0.92], [10, 81, 1]],
+    happy:       [[4, 69, 0.78], [9, 76, 1]],
+    calm:        [[6, 72, 0.85], [11, 69, 0.62]],
+    uncertain:   [[5, 68, 0.6], [10, 71, 0.9]],
+    sad:         [[2, 76, 1], [8, 72, 0.8], [12, 68, 0.58]],
+    frustrated:  [[3, 67, 0.7], [6, 70, 1], [12, 65, 0.85]],
+    doom:        [[6, 68, 0.88], [12, 61, 0.62]]
+}
+
+const nearest = (chord, centre) => chord.map(midi => register(midi, centre - 6))
+    .sort((a, b) => Math.abs(a - centre) - Math.abs(b - centre))[0]
+
 export const orchestrate = ({ events, emotion, bar = 0, form = 'statement', length = 16, ending = false }) => {
     const harmony = events.filter(event => event.track === 'pad')
     const bass = events.filter(event => event.track === 'bass')
@@ -23,10 +39,15 @@ export const orchestrate = ({ events, emotion, bar = 0, form = 'statement', leng
     // Eight-bar arcs: an intimate opening, a build, a retreat, then a fuller return.
     const depth = ending ? 1.15 : { statement: 0.78, development: 1.08, contrast: 0.55, return: 1 }[form] || 0.78
     const swell = depth * (0.85 + (bar % 4) * 0.05)
-    const add = (track, midi, at, duration, velocity) => {
+    const add = (track, midi, at, duration, velocity, tremolo = false) => {
         const bounded = Math.min(duration, length - at)
         if (at >= 0 && bounded > 0) {
-            result.push({ track, midi, at, length: bounded, velocity: Math.min(0.85, velocity) })
+            const event = { track, midi, at, length: bounded, velocity: Math.min(0.85, velocity) }
+            if (tremolo) event.tremolo = true
+            if (ending && at + bounded === length && ['strings', 'violin', 'cello'].includes(track)) {
+                event.diminish = true
+            }
+            result.push(event)
         }
     }
     const chordAt = at => [...new Set(harmony
@@ -43,15 +64,20 @@ export const orchestrate = ({ events, emotion, bar = 0, form = 'statement', leng
         return result
     }
 
-    // Violins/violas spread the chord over a wider register. Each voice keeps
-    // the exact onset and release of its source, including resolving suspensions.
-    harmony.forEach(note => {
-        const chord = chordAt(note.at)
-        const index = chord.indexOf(note.midi)
-        const low = dark ? 48 : 60
-        const midi = register(note.midi, low) + (index === chord.length - 1 ? 12 : 0)
-        add('strings', midi, note.at, note.length, (dark ? 0.38 : 0.31) * swell)
-    })
+    // One or two inner voices. Prioritise the moving part of a suspension
+    // and keep its resolution in the same octave, even across middle C.
+    const width = !ending && (form === 'contrast' || (bar % 4 === 0 && !dark)) ? 1 : 2
+    const inner = []
+    for (const note of [...harmony].sort((a, b) => a.at - b.at || a.length - b.length)) {
+        const playing = inner.filter(other => other.at + other.length > note.at)
+        if (playing.length >= width) continue
+        const previous = inner.filter(other => other.at + other.length === note.at)
+        const centre = previous[playing.length]?.midi ?? previous[0]?.midi ?? ((dark ? 53 : 59) + playing.length * 6)
+        const midi = register(note.midi, centre - 6)
+        inner.push({ ...note, midi })
+        add('strings', midi, note.at, note.length, (dark ? 0.48 : 0.36) * swell,
+            (dark || emotion === 'frustrated') && playing.length === 1)
+    }
 
     for (let start = 0; start < length; start += 16) {
         const finalBar = ending && start + 16 >= length
@@ -72,19 +98,46 @@ export const orchestrate = ({ events, emotion, bar = 0, form = 'statement', leng
             add('piano', register(rootAt(start), 48), start, Math.min(8, changeAfter(start) - start), 0.28 * swell)
         }
 
-        // Cello supports the low strings rather than copying every bass hit.
-        // In restrained moods its second bow answers on a nearby chord tone.
-        const bows = dark ? [0] : [0, 8]
-        bows.forEach((offset, i) => {
-            const at = start + offset
+        // Let the cello sing in the tenor register. It climbs underneath
+        // falling violins and sinks into the low register as they rise.
+        const rising = emotion === 'happy' || emotion === 'celebrating'
+        const centres = dark ? [43, 37] : rising ? [52, 45] : [46, 53]
+        for (let at = start; at < Math.min(length, start + 16);) {
+            const second = at >= start + 8
+            const end = Math.min(changeAfter(at), start + (second ? 16 : 8))
             const chord = chordAt(at)
-            if (!chord.length) return
-            const midi = register(i && !driving ? chord[0] : rootAt(start), 36)
-            add('cello', midi, at, Math.min(dark ? 16 : 8, changeAfter(at) - at), 0.39 * swell)
-        })
+            if (chord.length) {
+                const midi = nearest(chord, centres[Number(second)])
+                add('cello', midi, at, end - at, (second ? 0.46 : 0.57) * swell)
+            }
+            at = end
+        }
+
+        // Leave occasional bars to the cello and piano. On returning, let
+        // the violin answer a little higher and linger after the last word.
+        if (ending || (form !== 'contrast' && (driving || dark || bar % 4 !== 2))) {
+            const call = finalBar && rising ? [[0, 76, 1], [6, 74, 0.78]] : VIOLIN[emotion]
+            let previous
+            call.forEach(([offset, centre, weight], i) => {
+                const at = start + offset
+                const chord = chordAt(at)
+                if (!chord.length) return
+                const target = centre + (form === 'return' && !dark ? 3 : 0)
+                let midi = nearest(chord, target)
+                if (midi === previous && chord.length > 1) {
+                    const direction = Math.sign(centre - call[i - 1][1])
+                    midi = nearest(chord.filter(pitch => (pitch - midi) % 12 !== 0), midi + direction * 3)
+                }
+                previous = midi
+                const end = Math.min(start + (call[i + 1]?.[0] ?? 16), changeAfter(at))
+                const underWord = lead.some(note => Math.abs(note.at - at) < 2)
+                add('violin', midi, at, end - at, weight * swell * (underWord ? 0.41 : 0.59),
+                    dark || emotion === 'frustrated' || (emotion === 'uncertain' && i === 1))
+            })
+        }
 
         // Deep sub-octave foundation gives doom, grief and tension real physical gravity.
-        if (dark || emotion === 'frustrated' || (emotion === 'sad' && form !== 'contrast') || (ending && dark)) {
+        if (dark || emotion === 'frustrated' || (emotion === 'sad' && form !== 'contrast')) {
             const subRoot = register(rootAt(start), 24)
             add('sub', subRoot, start, Math.min(16, length - start), (dark ? 0.62 : 0.34) * swell)
         }

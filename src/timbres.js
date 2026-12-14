@@ -51,11 +51,13 @@ export const ORCHESTRA = {
     }
 }
 
+// Keep all pads on one oscillator type. Changing oscillator families during
+// a release can strand a PolySynth voice. The recorded sections supply width.
 export const TIMBRES = {
     // wide, bright strings, a sparkling pluck, punchy bass and radiant chime
     celebrating: {
         pad: {
-            oscillator: { type: 'fatsawtooth', count: 2, spread: 24 },
+            oscillator: { type: 'custom', partials: [1, 0.5, 0.33, 0.22, 0.14, 0.1, 0.08] },
             envelope: { attack: 0.2, decay: 0.35, sustain: 0.75, release: 0.8 }
         },
         arp: {
@@ -70,7 +72,7 @@ export const TIMBRES = {
         you: {
             harmonicity: 2,
             modulationIndex: 4,
-            envelope: { attack: 0.003, decay: 0.35, sustain: 0.25, release: 0.8 },
+            envelope: { attack: 0.003, decay: 0.35, sustain: 0.25, release: 0.32 },
             modulationEnvelope: { attack: 0.005, decay: 0.25, sustain: 0.15, release: 0.4 }
         },
         them: {
@@ -82,7 +84,7 @@ export const TIMBRES = {
     // warm and rounded, nylon pluck and electric keys
     happy: {
         pad: {
-            oscillator: { type: 'fattriangle', count: 2, spread: 18 },
+            oscillator: { type: 'custom', partials: [1, 0.14, 0.11, 0.04, 0.04] },
             envelope: { attack: 0.18, decay: 0.35, sustain: 0.72, release: 0.75 }
         },
         arp: {
@@ -109,12 +111,12 @@ export const TIMBRES = {
     // soft air that breathes in and out, glass and flute-like lead
     calm: {
         pad: {
-            oscillator: { type: 'fatcustom', partials: [1, 0.08, 0.22, 0.04, 0.1], count: 2, spread: 16 },
+            oscillator: { type: 'custom', partials: [1, 0.08, 0.22, 0.04, 0.1] },
             envelope: { attack: 0.45, decay: 0.4, sustain: 0.68, release: 0.95 }
         },
         arp: {
             oscillator: { type: 'custom', partials: [1, 0, 0.1, 0, 0.04] },
-            envelope: { attack: 0.004, decay: 0.6, sustain: 0.02, release: 1.2 }
+            envelope: { attack: 0.004, decay: 0.6, sustain: 0.02, release: 0.45 }
         },
         bass: {
             oscillator: { type: 'sine' },
@@ -163,7 +165,7 @@ export const TIMBRES = {
     // slow bowed strings, a muted pluck and a weeping lyrical voice
     sad: {
         pad: {
-            oscillator: { type: 'fatcustom', partials: [1, 0.62, 0.42, 0.26, 0.16], count: 2, spread: 12 },
+            oscillator: { type: 'custom', partials: [1, 0.62, 0.42, 0.26, 0.16] },
             envelope: { attack: 0.45, decay: 0.4, sustain: 0.68, release: 0.9 }
         },
         arp: {
@@ -190,7 +192,7 @@ export const TIMBRES = {
     // nasal and buzzing, with a clav that nags and a biting acid bass
     frustrated: {
         pad: {
-            oscillator: { type: 'fatsquare', count: 2, spread: 24 },
+            oscillator: { type: 'custom', partials: [1, 0, 0.33, 0, 0.2, 0, 0.14] },
             envelope: { attack: 0.04, decay: 0.3, sustain: 0.6, release: 0.5 }
         },
         arp: {
@@ -214,10 +216,10 @@ export const TIMBRES = {
         },
         programs: { pad: 81, arp: 7 }
     },
-    // a vast, slow, out of tune choir of saws and monolithic low brass
+    // a dark reed under the tremolo and low brass
     doom: {
         pad: {
-            oscillator: { type: 'fatsawtooth', count: 2, spread: 34 },
+            oscillator: { type: 'custom', partials: [1, 0.64, 0.22, 0.35, 0.12, 0.18] },
             envelope: { attack: 0.55, decay: 0.4, sustain: 0.85, release: 1.1 }
         },
         arp: {
