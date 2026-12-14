@@ -522,21 +522,21 @@ progress{
   // every word waits its turn in the dark...
   .word{
     display: inline-block;
-    opacity:0.28;
-    transition: opacity 150ms ease-out, color 150ms ease-out, text-shadow 260ms ease-out, transform 180ms ease-out;
+    opacity:0.38;
+    transition: opacity 150ms ease-out, color 150ms ease-out, text-shadow 220ms ease-out, transform 180ms ease-out;
   }
 
   // ...stays lit once it has been said...
   .sung{
-    opacity:0.86;
+    opacity:0.9;
   }
 
   // ...and shines while it is being said
   .now{
     opacity:1;
     color:var(--accent);
-    transform: translateY(-0.04em);
-    text-shadow: 0 0 0.7em var(--accent), 0 0 0.2em var(--accent);
+    transform: translateY(-0.03em);
+    text-shadow: 0 0 0.45em var(--accent);
   }
 
   .happy{

@@ -9,14 +9,15 @@ import { PALETTE, shadeColour, drawAtmosphere } from './stage-renderer'
 // the colour of a single phrase or word on the scale of bad to good
 export const colourFor = (valence, doom = false) => shadeColour(PALETTE.accent, { valence: clamp(valence, -1, 1), doom })
 
-// Live atmospheric stage state
+// Live atmospheric stage state (throttled to ~20fps at half-res so it stays silky & zero-overhead)
 let stageFrame = null
-let energyProvider = () => ({ level: 0, bass: 0, mid: 0, high: 0 })
 let targetMood = { valence: 0, severity: 0, doom: false, emotion: 'calm' }
 let liveMood = { valence: 0, severity: 0, doom: false, emotion: 'calm' }
 let beatPulse = 0
 let shockwave = 0
 let stageStart = 0
+let lastRender = 0
+const STAGE_INTERVAL = 50 // ~20fps
 
 // redecorate the room
 export const paintMood = mood => {
@@ -31,7 +32,7 @@ export const paintMood = mood => {
     style.setProperty('--background', toCSS(shadeColour(PALETTE.background, targetMood)))
     style.setProperty('--ink', toCSS(shadeColour(PALETTE.ink, targetMood)))
     style.setProperty('--accent', toCSS(accent))
-    style.setProperty('--glow', toCSS(accent, 0.14 + targetMood.severity * 0.28))
+    style.setProperty('--glow', toCSS(accent, 0.10 + targetMood.severity * 0.16))
     // the worse it gets the heavier the type
     style.setProperty('--weight', Math.round(targetMood.doom ? 900 : 480 - targetMood.valence * 160 + targetMood.severity * 200))
     classList.toggle('doom', !!targetMood.doom)
@@ -52,40 +53,40 @@ export const triggerImpact = () => {
     shockwave = 1
 }
 
-export const startStage = (getEnergy = energyProvider) => {
-    energyProvider = getEnergy
+export const startStage = () => {
     const canvas = elements.stage
     if (!canvas) return
     canvas.classList.add('active')
     if (stageFrame !== null) return
     stageStart = performance.now()
+    lastRender = 0
 
     const render = now => {
         stageFrame = requestAnimationFrame(render)
-        const ratio = Math.min(window.devicePixelRatio || 1, 2)
-        const width = window.innerWidth
-        const height = window.innerHeight
-        if (!width || !height) return
-        if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
-            canvas.width = Math.round(width * ratio)
-            canvas.height = Math.round(height * ratio)
+        if (now - lastRender < STAGE_INTERVAL) return
+        lastRender = now
+
+        // Half-resolution offscreen buffer upscaled by CSS: smoother gradients, ~16x less GPU work
+        const width = Math.max(1, Math.round(window.innerWidth * 0.5))
+        const height = Math.max(1, Math.round(window.innerHeight * 0.5))
+        if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width
+            canvas.height = height
         }
         const ctx = canvas.getContext('2d')
-        ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
 
         // Smoothly glide visual mood toward the target mood
-        liveMood.valence += (targetMood.valence - liveMood.valence) * 0.06
-        liveMood.severity += (targetMood.severity - liveMood.severity) * 0.06
+        liveMood.valence += (targetMood.valence - liveMood.valence) * 0.12
+        liveMood.severity += (targetMood.severity - liveMood.severity) * 0.12
         liveMood.doom = targetMood.doom
         liveMood.emotion = targetMood.emotion
 
-        beatPulse *= 0.90
-        shockwave *= 0.93
+        beatPulse *= 0.80
+        shockwave *= 0.84
 
         drawAtmosphere(ctx, width, height, {
             time: (now - stageStart) / 1000,
             mood: liveMood,
-            energy: energyProvider(),
             beatPulse,
             shockwave,
             reducedMotion: prefersReducedMotion()

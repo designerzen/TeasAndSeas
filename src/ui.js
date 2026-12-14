@@ -3,7 +3,7 @@ import { analyse } from './analyser'
 import { elements } from './elements'
 import { presets, groups } from './presets'
 import { composeMelody, blendMood } from './composer'
-import { startAudio, stopAudio, pauseAudio, resumeAudio, playEnding, setMood, setVolume, toll, sing, speak, hush, getAudioEnergy } from './audio'
+import { startAudio, stopAudio, pauseAudio, resumeAudio, playEnding, setMood, setVolume, toll, sing, speak, hush } from './audio'
 import { say, stopSpeaking, onVoicesReady, tame } from './speech'
 import { VOICES, findVoice, loadVoice } from './voices'
 import { arrangeSpoken, studySpoken } from './singer'
@@ -426,7 +426,7 @@ const run = async (from = 0) => {
     showElement(elements.controls)
     elements.words.classList.remove('finished')
     elements.words.classList.add('playing')
-    startStage(getAudioEnergy)
+    startStage()
 
     position = from - 1
     mood = null

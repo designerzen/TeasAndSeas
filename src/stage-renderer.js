@@ -52,16 +52,7 @@ export const paletteFor = mood => ({
     accent: shadeColour(PALETTE.accent, mood)
 })
 
-// Deterministic particle seed so live and exported video look cohesive
-const PARTICLE_COUNT = 36
-const PARTICLES = Array.from({ length: PARTICLE_COUNT }, (_, i) => {
-    const a = ((i * 73 + 19) % 97) / 97
-    const b = ((i * 41 + 7) % 89) / 89
-    const c = ((i * 29 + 13) % 83) / 83
-    return { x: a, y: b, speed: 0.12 + c * 0.32, size: 1 + (i % 4) * 0.9, phase: a * Math.PI * 2 }
-})
-
-// Draw the atmospheric, emotion-driven, audio-reactive backdrop
+// Draw a restrained, high-contrast atmospheric backdrop so typography always stays crisp
 export const drawAtmosphere = (ctx, width, height, state) => {
     const {
         time = 0,
@@ -73,167 +64,36 @@ export const drawAtmosphere = (ctx, width, height, state) => {
     } = state
 
     const colors = paletteFor(mood)
-    const emotion = mood.emotion || (mood.doom ? 'doom' : 'calm')
     const severity = clamp(mood.severity || 0, 0, 1)
     const cx = width * 0.5
     const cy = height * 0.5
     const minDim = Math.min(width, height)
 
-    // 1. Base room fill
+    // 1. Deep base room fill
     ctx.fillStyle = toCSS(colors.background)
     ctx.fillRect(0, 0, width, height)
 
-    // 2. Breathing radial glow driven by bass & beat
-    const driftX = reducedMotion ? 0 : Math.sin(time * 0.35) * width * 0.06
-    const driftY = reducedMotion ? 0 : Math.cos(time * 0.27) * height * 0.05
-    const glowRadius = minDim * (0.58 + energy.bass * 0.24 + beatPulse * 0.14)
-    const glowAlpha = clamp(0.14 + severity * 0.16 + energy.level * 0.22 + beatPulse * 0.12, 0.08, 0.55)
+    // 2. Subtle, slow-breathing ambient glow behind the room (kept muted so text pops)
+    const driftX = reducedMotion ? 0 : Math.sin(time * 0.22) * width * 0.04
+    const driftY = reducedMotion ? 0 : Math.cos(time * 0.17) * height * 0.03
+    const glowRadius = minDim * (0.62 + (energy.bass || 0) * 0.12 + beatPulse * 0.06)
+    const glowAlpha = clamp(0.10 + severity * 0.08 + (energy.level || 0) * 0.08 + beatPulse * 0.04, 0.06, 0.24)
 
     const radial = ctx.createRadialGradient(cx + driftX, cy + driftY, 0, cx + driftX, cy + driftY, glowRadius)
     radial.addColorStop(0, toCSS(colors.accent, glowAlpha))
-    radial.addColorStop(0.55, toCSS(colors.accent, glowAlpha * 0.28))
+    radial.addColorStop(0.6, toCSS(colors.accent, glowAlpha * 0.25))
     radial.addColorStop(1, toCSS(colors.background, 0))
     ctx.fillStyle = radial
     ctx.fillRect(0, 0, width, height)
 
-    if (!reducedMotion) {
-        ctx.save()
-
-        // 3. Emotion-specific kinetic atmosphere
-        if (emotion === 'celebrating' || emotion === 'happy') {
-            // Luminous aurora ribbons + rising warm embers
-            const ribbons = emotion === 'celebrating' ? 3 : 2
-            for (let r = 0; r < ribbons; ++r) {
-                ctx.beginPath()
-                const baseY = height * (0.36 + r * 0.15)
-                const amp = minDim * (0.045 + energy.mid * 0.06 + r * 0.015)
-                for (let x = 0; x <= width; x += Math.max(16, width / 40)) {
-                    const norm = x / width
-                    const y = baseY
-                        + Math.sin(norm * Math.PI * 2.5 + time * (0.7 + r * 0.25) + r) * amp
-                        + Math.cos(norm * Math.PI * 4 - time * 0.5) * amp * 0.35
-                    if (x === 0) ctx.moveTo(x, y)
-                    else ctx.lineTo(x, y)
-                }
-                ctx.strokeStyle = toCSS(colors.accent, 0.12 + energy.high * 0.16)
-                ctx.lineWidth = Math.max(1.5, minDim * 0.004)
-                ctx.stroke()
-            }
-            // Rising embers
-            const count = emotion === 'celebrating' ? PARTICLE_COUNT : 20
-            for (let i = 0; i < count; ++i) {
-                const p = PARTICLES[i]
-                const px = ((p.x + Math.sin(time * 0.4 + p.phase) * 0.03) % 1 + 1) % 1 * width
-                const py = ((p.y - time * p.speed * 0.18) % 1 + 1) % 1 * height
-                const radius = p.size * (1 + energy.high * 1.4)
-                ctx.fillStyle = toCSS(colors.accent, 0.18 + Math.sin(time * 2 + p.phase) * 0.12 + energy.high * 0.18)
-                ctx.beginPath()
-                ctx.arc(px, py, radius, 0, Math.PI * 2)
-                ctx.fill()
-            }
-        } else if (emotion === 'sad') {
-            // Descending silver-indigo rain veil
-            ctx.lineCap = 'round'
-            for (let i = 0; i < PARTICLE_COUNT; ++i) {
-                const p = PARTICLES[i]
-                const px = p.x * width
-                const py = ((p.y + time * p.speed * 0.45) % 1.2 - 0.1) * height
-                const len = minDim * (0.04 + p.size * 0.015 + energy.level * 0.04)
-                ctx.strokeStyle = toCSS(colors.accent, 0.12 + energy.mid * 0.12)
-                ctx.lineWidth = 1.1
-                ctx.beginPath()
-                ctx.moveTo(px, py)
-                ctx.lineTo(px, py + len)
-                ctx.stroke()
-            }
-        } else if (emotion === 'uncertain') {
-            // Drifting off-axis suspended arcs that never settle
-            for (let i = 0; i < 4; ++i) {
-                const radius = minDim * (0.18 + i * 0.11 + energy.mid * 0.05)
-                const start = time * (i % 2 ? 0.25 : -0.2) + i * 1.4
-                ctx.strokeStyle = toCSS(colors.accent, 0.11 + beatPulse * 0.08)
-                ctx.lineWidth = 1.25
-                ctx.beginPath()
-                ctx.arc(cx + Math.sin(time * 0.3 + i) * 24, cy + Math.cos(time * 0.25 + i) * 18, radius, start, start + Math.PI * 0.85)
-                ctx.stroke()
-            }
-        } else if (emotion === 'frustrated') {
-            // Tight rhythmic tension lines compressing inward on beats
-            const lines = 7
-            for (let i = 0; i < lines; ++i) {
-                const spread = (i - (lines - 1) / 2) / lines
-                const y = cy + spread * height * (0.65 - beatPulse * 0.08)
-                const jitter = Math.sin(time * 7 + i * 2.1) * (4 + energy.mid * 18)
-                ctx.strokeStyle = toCSS(colors.accent, 0.10 + energy.mid * 0.18)
-                ctx.lineWidth = 1 + beatPulse * 1.5
-                ctx.beginPath()
-                ctx.moveTo(width * 0.08, y)
-                ctx.lineTo(cx, y + jitter)
-                ctx.lineTo(width * 0.92, y)
-                ctx.stroke()
-            }
-        } else if (emotion === 'doom') {
-            // Subterranean pulsing pressure rings + oppressive crimson vignette
-            for (let i = 0; i < 3; ++i) {
-                const phase = (time * 0.22 + i / 3) % 1
-                const radius = phase * minDim * 0.85
-                const alpha = (1 - phase) * (0.24 + energy.bass * 0.25)
-                ctx.strokeStyle = toCSS(colors.accent, alpha)
-                ctx.lineWidth = 2 + (1 - phase) * 3
-                ctx.beginPath()
-                ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-                ctx.stroke()
-            }
-        } else {
-            // Calm: slow meditative drifting motes
-            for (let i = 0; i < 18; ++i) {
-                const p = PARTICLES[i]
-                const px = ((p.x + time * p.speed * 0.03) % 1) * width
-                const py = p.y * height + Math.sin(time * 0.5 + p.phase) * 16
-                ctx.fillStyle = toCSS(colors.accent, 0.11 + energy.level * 0.12)
-                ctx.beginPath()
-                ctx.arc(px, py, p.size * 1.1, 0, Math.PI * 2)
-                ctx.fill()
-            }
-        }
-
-        // 4. Subtle organic sonic horizon line reacting to live audio energy
-        if (energy.level > 0.01 || beatPulse > 0.01) {
-            ctx.beginPath()
-            const waveAmp = minDim * (0.018 + energy.level * 0.065 + beatPulse * 0.025)
-            const freq = emotion === 'frustrated' ? 7 : emotion === 'doom' ? 2.2 : 3.6
-            for (let x = 0; x <= width; x += Math.max(12, width / 60)) {
-                const norm = x / width
-                const envelope = Math.sin(norm * Math.PI)
-                const y = cy + Math.sin(norm * Math.PI * freq + time * 3.2) * waveAmp * envelope
-                    + Math.sin(norm * Math.PI * freq * 2.1 - time * 2.1) * waveAmp * 0.35 * envelope
-                if (x === 0) ctx.moveTo(x, y)
-                else ctx.lineTo(x, y)
-            }
-            ctx.strokeStyle = toCSS(colors.accent, 0.14 + energy.level * 0.22)
-            ctx.lineWidth = 1.5
-            ctx.stroke()
-        }
-
-        // 5. Trigger word shockwave
-        if (shockwave > 0.01) {
-            const progress = 1 - shockwave
-            const radius = minDim * (0.08 + progress * 0.78)
-            ctx.strokeStyle = toCSS(colors.accent, shockwave * 0.65)
-            ctx.lineWidth = 2 + shockwave * 6
-            ctx.beginPath()
-            ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-            ctx.stroke()
-        }
-
-        ctx.restore()
-    }
-
-    // 6. Deep atmospheric edge vignette (intensifies in doom/sad)
-    const vignetteAlpha = mood.doom ? 0.72 : 0.36 + severity * 0.22
-    const vignette = ctx.createRadialGradient(cx, cy, minDim * 0.25, cx, cy, Math.max(width, height) * 0.75)
+    // 3. Soft edge vignette (deepens gently in doom or on trigger impacts)
+    const impactBoost = reducedMotion ? 0 : shockwave * 0.22
+    const vignetteAlpha = clamp((mood.doom ? 0.62 : 0.32 + severity * 0.18) + impactBoost, 0.25, 0.8)
+    const vignette = ctx.createRadialGradient(cx, cy, minDim * 0.28, cx, cy, Math.max(width, height) * 0.78)
     vignette.addColorStop(0, 'rgba(0,0,0,0)')
-    vignette.addColorStop(1, mood.doom ? `rgba(40,0,6,${vignetteAlpha})` : `rgba(0,0,0,${vignetteAlpha})`)
+    vignette.addColorStop(1, mood.doom || shockwave > 0.1
+        ? `rgba(45,0,8,${vignetteAlpha})`
+        : `rgba(0,0,0,${vignetteAlpha})`)
     ctx.fillStyle = vignette
     ctx.fillRect(0, 0, width, height)
 }

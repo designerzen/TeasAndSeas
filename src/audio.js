@@ -13,18 +13,20 @@ const KICK = 'C1'
 const SNARE = 'D1'
 const NEUTRAL = { valence: 0, severity: 0, doom: false, pivot: false, beneficiary: 'neutral' }
 
-// Emotion-driven sonic sculpting for the orchestra, hall, and sub gravity
+// Emotion-driven sonic sculpting using lightweight filters and a single shared
+// hall send so the audio thread stays well within budget even on dense bars.
 const HALL_PROFILES = {
-    celebrating: { eq: 9600, hallWet: 0.34, vibrato: 0.08, chorusWet: 0.32, subGain: 0.22, voiceWet: 0.16 },
-    happy:       { eq: 7800, hallWet: 0.28, vibrato: 0.07, chorusWet: 0.26, subGain: 0.18, voiceWet: 0.14 },
-    calm:        { eq: 4800, hallWet: 0.34, vibrato: 0.09, chorusWet: 0.28, subGain: 0.20, voiceWet: 0.18 },
-    uncertain:   { eq: 4200, hallWet: 0.40, vibrato: 0.12, chorusWet: 0.36, subGain: 0.26, voiceWet: 0.22 },
-    sad:         { eq: 3200, hallWet: 0.48, vibrato: 0.15, chorusWet: 0.42, subGain: 0.46, voiceWet: 0.28 },
-    frustrated:  { eq: 5400, hallWet: 0.18, vibrato: 0.03, chorusWet: 0.12, subGain: 0.42, voiceWet: 0.09 },
-    doom:        { eq: 2400, hallWet: 0.54, vibrato: 0.13, chorusWet: 0.38, subGain: 0.95, voiceWet: 0.34 }
+    celebrating: { eq: 9200, orchSend: 0.32, bandSend: 0.20, subGain: 0.22, voiceSend: 0.16 },
+    happy:       { eq: 7600, orchSend: 0.26, bandSend: 0.16, subGain: 0.18, voiceSend: 0.14 },
+    calm:        { eq: 4800, orchSend: 0.34, bandSend: 0.20, subGain: 0.20, voiceSend: 0.18 },
+    uncertain:   { eq: 4200, orchSend: 0.38, bandSend: 0.24, subGain: 0.26, voiceSend: 0.22 },
+    sad:         { eq: 3200, orchSend: 0.46, bandSend: 0.34, subGain: 0.46, voiceSend: 0.26 },
+    frustrated:  { eq: 5400, orchSend: 0.16, bandSend: 0.12, subGain: 0.42, voiceSend: 0.08 },
+    doom:        { eq: 2400, orchSend: 0.52, bandSend: 0.42, subGain: 0.90, voiceSend: 0.32 }
 }
 
 let ensemble = null
+let contextReady = false
 let loop
 
 let mood = NEUTRAL
@@ -53,14 +55,10 @@ const note = midi => Tone.Frequency(midi, 'midi').toFrequency()
 const humanise = (event, sixteenth) => {
     const jitter = (((event.midi * 17 + event.at * 31) % 11) - 5) / 5
     if (event.track === 'piano') {
-        // gentle hand roll across pitches + subtle touch variance
-        return Math.min(sixteenth * 0.18, ((event.midi % 12) * 0.0014) + jitter * 0.004)
+        return Math.min(sixteenth * 0.16, ((event.midi % 12) * 0.0012) + jitter * 0.003)
     }
     if (event.track === 'strings' || event.track === 'choir') {
-        return Math.max(0, jitter * 0.008)
-    }
-    if (event.track === 'arp' || event.track === 'spiccato') {
-        return jitter * 0.004
+        return Math.max(0, jitter * 0.006)
     }
     return 0
 }
@@ -73,41 +71,35 @@ const announce = (callback, time) => {
 }
 
 // Build the full orchestral + electronic + vocal signal chain on the active
-// Tone context (either live or Tone.Offline for media export)
-export const buildEnsemble = ({ offline = false } = {}) => {
+// Tone context (either live or Tone.Offline for media export).
+// Uses ONE shared convolution hall via lightweight send gains and bounded
+// polyphony so Web Audio never overruns its render quantum.
+export const buildEnsemble = () => {
     const limiter = new Tone.Limiter(-1.5).toDestination()
     const master = new Tone.Compressor({ threshold: -14, ratio: 3, attack: 0.02, release: 0.25 }).connect(limiter)
 
-    // Live audio analysers for audio-reactive visuals
-    const waveAnalyser = offline ? null : new Tone.Analyser('waveform', 128)
-    const fftAnalyser = offline ? null : new Tone.Analyser('fft', 64)
-    if (!offline) {
-        master.connect(waveAnalyser)
-        master.connect(fftAnalyser)
-    }
+    // Single shared concert hall reverb fed by per-bus send gains
+    const hall = new Tone.Reverb({ decay: 2.6, preDelay: 0.02, wet: 1 }).connect(master)
+    const bandSend = new Tone.Gain(0.18).connect(hall)
+    const orchSend = new Tone.Gain(0.28).connect(hall)
+    const voiceSend = new Tone.Gain(0.15).connect(hall)
 
-    const reverb = new Tone.Reverb({ decay: 5.2, wet: 0.18 }).connect(master)
-    // closes as things get worse, like a door
-    const filter = new Tone.Filter(8000, 'lowpass').connect(reverb)
-    const grit = new Tone.Distortion({ distortion: 0.55, wet: 0 }).connect(filter)
-    const echo = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.32, wet: 0.22 }).connect(filter)
+    // Electronic band bus : closes like a door as terms worsen
+    const filter = new Tone.Filter(8000, 'lowpass')
+    filter.connect(master)
+    filter.connect(bandSend)
+    const grit = new Tone.Distortion({ distortion: 0.5, wet: 0 }).connect(filter)
+    const echo = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.28, wet: 0.18 }).connect(filter)
 
-    // The orchestra shares a warm concert hall and bypasses electronic distortion,
-    // so bow detail, vibrato shimmer and piano attacks remain emotive even in doom.
-    const hall = new Tone.Reverb({ decay: 4.4, preDelay: 0.03, wet: 0.28 }).connect(master)
-    const orchestralEQ = new Tone.Filter(5800, 'lowpass').connect(hall)
+    // Orchestral bus : bypasses electronic distortion so bow detail & piano remain emotive
+    const orchestralEQ = new Tone.Filter(5800, 'lowpass')
+    orchestralEQ.connect(master)
+    orchestralEQ.connect(orchSend)
 
-    // Living string shimmer: gentle chorus + subtle vibrato so strings & cello breathe
-    const stringChorus = new Tone.Chorus({ frequency: 1.6, delayTime: 2.5, depth: 0.35, wet: 0.28 }).connect(orchestralEQ)
-    stringChorus.start(0)
-    const stringVibrato = new Tone.Vibrato({ frequency: 4.6, depth: 0.08 }).connect(stringChorus)
-
-    const stringSeat = new Tone.Panner(-0.30).connect(stringVibrato)
-    const celloSeat = new Tone.Panner(0.24).connect(stringVibrato)
-    const choirSeat = new Tone.Panner(0).connect(stringChorus)
-    const hornSeat = new Tone.Panner(0.16).connect(orchestralEQ)
+    const stringSeat = new Tone.Panner(-0.28).connect(orchestralEQ)
+    const celloSeat = new Tone.Panner(0.22).connect(orchestralEQ)
+    const hornSeat = new Tone.Panner(0.14).connect(orchestralEQ)
     const pianoSeat = new Tone.Panner(-0.14).connect(orchestralEQ)
-    const spiccatoSeat = new Tone.Panner(-0.20).connect(orchestralEQ)
 
     // Clean sub-octave bus for physical gravity without muddying the midrange
     const subGain = new Tone.Gain(0.2).connect(master)
@@ -120,39 +112,36 @@ export const buildEnsemble = ({ offline = false } = {}) => {
         return [midi, buffer]
     }))
 
-    // THE VOICE : shares the emotional space with the band while staying intelligible
+    // THE VOICE : shares the room via the shared hall send without heavy pitch-shift DSP
     const voice = new Tone.Gain(1.4)
     const voiceHighpass = new Tone.Filter(95, 'highpass')
-    const voiceReverb = new Tone.Reverb({ decay: 2.6, wet: 0.16 }).connect(master)
-    const drive = new Tone.Distortion({ distortion: 0.38, wet: 0 }).connect(voiceReverb)
-    // doom brings a second voice an octave below
-    const demon = new Tone.Gain(0).connect(drive)
+    const drive = new Tone.Distortion({ distortion: 0.35, wet: 0 })
     voice.connect(voiceHighpass)
     voiceHighpass.connect(drive)
-    if (!offline) {
-        voiceHighpass.connect(new Tone.PitchShift({ pitch: -12, windowSize: 0.08 }).connect(demon))
-    }
+    drive.connect(master)
+    drive.connect(voiceSend)
 
     const effects = {
-        limiter, master, waveAnalyser, fftAnalyser,
-        reverb, hall, orchestralEQ, stringChorus, stringVibrato,
-        subGain, subFilter, filter, grit, echo,
-        voice, voiceHighpass, voiceReverb, drive, demon
+        limiter, master, hall,
+        bandSend, orchSend, voiceSend,
+        orchestralEQ, subGain, subFilter,
+        filter, grit, echo,
+        voice, voiceHighpass, drive
     }
 
     const instruments = {
-        strings: new Tone.PolySynth(Tone.Synth, ORCHESTRA.strings).connect(stringSeat),
-        spiccato: new Tone.PolySynth(Tone.Synth, ORCHESTRA.spiccato).connect(spiccatoSeat),
-        cello: new Tone.PolySynth(Tone.Synth, ORCHESTRA.cello).connect(celloSeat),
-        horns: new Tone.PolySynth(Tone.Synth, ORCHESTRA.horns).connect(hornSeat),
-        choir: new Tone.PolySynth(Tone.Synth, ORCHESTRA.choir).connect(choirSeat),
-        sub: new Tone.PolySynth(Tone.Synth, ORCHESTRA.sub).connect(subFilter),
-        piano: new Tone.Sampler({ urls: pianoBank, attack: 0, release: 0.72, volume: -12 }).connect(pianoSeat),
-        timpani: new Tone.PolySynth(Tone.MembraneSynth, ORCHESTRA.timpani).connect(hall),
-        // the chords and the arpeggio change their sound with the emotion (see timbres.js)
-        pad: new Tone.PolySynth(Tone.Synth, { ...TIMBRES.calm.pad, volume: -20 }).connect(grit),
+        strings: new Tone.PolySynth({ voice: Tone.Synth, maxPolyphony: 8, options: ORCHESTRA.strings }).connect(stringSeat),
+        spiccato: new Tone.PolySynth({ voice: Tone.Synth, maxPolyphony: 6, options: ORCHESTRA.spiccato }).connect(stringSeat),
+        cello: new Tone.PolySynth({ voice: Tone.Synth, maxPolyphony: 4, options: ORCHESTRA.cello }).connect(celloSeat),
+        horns: new Tone.PolySynth({ voice: Tone.Synth, maxPolyphony: 4, options: ORCHESTRA.horns }).connect(hornSeat),
+        choir: new Tone.PolySynth({ voice: Tone.Synth, maxPolyphony: 4, options: ORCHESTRA.choir }).connect(orchestralEQ),
+        sub: new Tone.PolySynth({ voice: Tone.Synth, maxPolyphony: 2, options: ORCHESTRA.sub }).connect(subFilter),
+        piano: new Tone.Sampler({ urls: pianoBank, attack: 0, release: 0.65, volume: -12 }).connect(pianoSeat),
+        timpani: new Tone.PolySynth({ voice: Tone.MembraneSynth, maxPolyphony: 3, options: ORCHESTRA.timpani }).connect(orchestralEQ),
 
-        arp: new Tone.PolySynth(Tone.Synth, { ...TIMBRES.calm.arp, volume: -22 }).connect(echo),
+        // the chords and the arpeggio change their sound with the emotion (see timbres.js)
+        pad: new Tone.PolySynth({ voice: Tone.Synth, maxPolyphony: 8, options: { ...TIMBRES.calm.pad, volume: -20 } }).connect(grit),
+        arp: new Tone.PolySynth({ voice: Tone.Synth, maxPolyphony: 6, options: { ...TIMBRES.calm.arp, volume: -22 } }).connect(echo),
 
         bass: new Tone.MonoSynth({
             oscillator: { type: 'sawtooth' },
@@ -163,28 +152,40 @@ export const buildEnsemble = ({ offline = false } = {}) => {
         }).connect(grit),
 
         // your voice : a clear bell-like tone, high up
-        you: new Tone.PolySynth(Tone.FMSynth, {
-            harmonicity: 2,
-            modulationIndex: 3,
-            envelope: { attack: 0.005, decay: 0.3, sustain: 0.2, release: 0.6 },
-            modulationEnvelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.3 },
-            volume: -14
+        you: new Tone.PolySynth({
+            voice: Tone.FMSynth,
+            maxPolyphony: 6,
+            options: {
+                harmonicity: 2,
+                modulationIndex: 3,
+                envelope: { attack: 0.005, decay: 0.3, sustain: 0.2, release: 0.55 },
+                modulationEnvelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.3 },
+                volume: -14
+            }
         }).connect(echo),
 
         // their voice : brass, down low
-        them: new Tone.PolySynth(Tone.Synth, {
-            oscillator: { type: 'fatsquare', count: 2, spread: 12 },
-            envelope: { attack: 0.04, decay: 0.2, sustain: 0.6, release: 0.3 },
-            volume: -16
+        them: new Tone.PolySynth({
+            voice: Tone.Synth,
+            maxPolyphony: 6,
+            options: {
+                oscillator: { type: 'fatsquare', count: 2, spread: 12 },
+                envelope: { attack: 0.04, decay: 0.2, sustain: 0.6, release: 0.3 },
+                volume: -16
+            }
         }).connect(grit),
 
-        bell: new Tone.PolySynth(Tone.FMSynth, {
-            harmonicity: 3.01,
-            modulationIndex: 14,
-            envelope: { attack: 0.001, decay: 4.5, sustain: 0, release: 4.5 },
-            modulationEnvelope: { attack: 0.001, decay: 2.2, sustain: 0, release: 2.2 },
-            volume: -7
-        }).connect(hall),
+        bell: new Tone.PolySynth({
+            voice: Tone.FMSynth,
+            maxPolyphony: 4,
+            options: {
+                harmonicity: 3.01,
+                modulationIndex: 14,
+                envelope: { attack: 0.001, decay: 3.6, sustain: 0, release: 3.2 },
+                modulationEnvelope: { attack: 0.001, decay: 1.8, sustain: 0, release: 1.6 },
+                volume: -7
+            }
+        }).connect(orchestralEQ),
 
         // a sampler rather than players so that each hit can have its own weight
         drums: new Tone.Sampler({ urls: { [KICK]: kickFile, [SNARE]: snareFile }, volume: -6 }).connect(filter),
@@ -198,9 +199,7 @@ export const buildEnsemble = ({ offline = false } = {}) => {
 
     const ready = Promise.all([
         Tone.loaded(),
-        reverb.ready,
-        hall.ready,
-        voiceReverb.ready
+        hall.ready
     ]).catch(error => {
         console.warn('Some sounds failed to load', error)
     })
@@ -224,8 +223,8 @@ export const dressEnsemble = (state, emotion) => {
     timbre.them && instruments.them.set(timbre.them)
 }
 
-// the mix follows the mood too : electronic room, orchestral hall, vibrato & sub gravity
-export const colourEnsemble = (effects, current, seconds = 1, atTime) => {
+// the mix follows the mood too : electronic room, orchestral hall & sub gravity
+export const colourEnsemble = (effects, current, seconds = 0.8, atTime) => {
     const { valence = 0, severity = 0, emotion = 'calm', doom = false } = current
     const darkness = Math.max(0, -valence)
     const profile = HALL_PROFILES[emotion] || HALL_PROFILES.calm
@@ -240,25 +239,22 @@ export const colourEnsemble = (effects, current, seconds = 1, atTime) => {
     }
 
     ramp(effects.filter.frequency, 9000 - darkness * 6500 + Math.max(0, valence) * 3000)
-    ramp(effects.reverb.wet, emotion === 'sad' ? 0.42 : 0.16 + severity * 0.4)
-    ramp(effects.echo.wet, emotion === 'frustrated' ? 0.08 : emotion === 'celebrating' ? 0.30 : 0.20)
-    ramp(effects.grit.wet, doom ? 0.58 : severity * 0.28)
-    ramp(effects.drive.wet, doom ? 0.35 : severity * 0.12)
-    ramp(effects.demon.gain, doom ? 0.8 : 0)
+    ramp(effects.echo.wet, emotion === 'frustrated' ? 0.08 : emotion === 'celebrating' ? 0.26 : 0.18)
+    ramp(effects.grit.wet, doom ? 0.55 : severity * 0.25)
+    ramp(effects.drive.wet, doom ? 0.32 : severity * 0.12)
 
     ramp(effects.orchestralEQ.frequency, profile.eq)
-    ramp(effects.hall.wet, profile.hallWet)
-    ramp(effects.stringChorus.wet, profile.chorusWet)
-    ramp(effects.stringVibrato.depth, profile.vibrato)
+    ramp(effects.orchSend.gain, profile.orchSend)
+    ramp(effects.bandSend.gain, profile.bandSend)
+    ramp(effects.voiceSend.gain, profile.voiceSend)
     ramp(effects.subGain.gain, profile.subGain)
-    ramp(effects.voiceReverb.wet, profile.voiceWet)
 }
 
 // play one composer event at a moment in time
 export const playEvent = (state, event, at, sixteenth, { isHeld = true, held = null, singer = null, onVoiceLayer = null, onWord = null } = {}) => {
     const { instruments } = state
     const offset = Math.max(0, at + humanise(event, sixteenth))
-    const length = Math.max(0.05, event.length * sixteenth * 0.95)
+    const length = Math.max(0.05, event.length * sixteenth * 0.92)
     const instrument = instruments[event.track]
     if (!instrument && event.track !== 'kick' && event.track !== 'snare') {
         return
@@ -282,7 +278,7 @@ export const playEvent = (state, event, at, sixteenth, { isHeld = true, held = n
             instrument.triggerAttackRelease(0.05, at, event.velocity)
             break
         case 'bell':
-            instrument.triggerAttackRelease(note(event.midi), 4.5, at, event.velocity)
+            instrument.triggerAttackRelease(note(event.midi), 3.6, at, event.velocity)
             break
         default: {
             const sung = singer && singer.style === 'sung' && event.word !== undefined && singer.melody[event.word]
@@ -302,22 +298,30 @@ const toBuffer = (samples, sampleRate) => {
     return buffer
 }
 
-// one sound from the voice, sent through its effects
-const voiceSound = (buffer, at, rate = 1, level = 1) => {
-    const source = new Tone.ToneBufferSource({ url: buffer, playbackRate: rate, fadeOut: 0.01 }).connect(ensemble.effects.voice)
-    source.onended = () => {
-        sounding = sounding.filter(other => other !== source)
-        source.dispose()
+// one sound from the voice, sent through its effects.
+// In doom, adds a lightweight octave-below buffer shadow instead of a heavy PitchShift node.
+const voiceSound = (buffer, at, rate = 1, level = 1, withShadow = false) => {
+    const spawn = (playbackRate, gain) => {
+        const source = new Tone.ToneBufferSource({ url: buffer, playbackRate, fadeOut: 0.01 }).connect(ensemble.effects.voice)
+        source.onended = () => {
+            sounding = sounding.filter(other => other !== source)
+            source.dispose()
+        }
+        sounding.push(source)
+        source.start(at, 0, undefined, gain)
+        return source
     }
-    sounding.push(source)
-    source.start(at, 0, undefined, level)
-    return source
+    const primary = spawn(rate, level)
+    if (withShadow && mood && mood.doom) {
+        spawn(Math.max(0.25, rate * 0.5), level * 0.42)
+    }
+    return primary
 }
 
 // A natural voice says its whole phrase in one go, starting on the beat.
 // Each word is played a touch faster or slower so that it lands in key
 const startSpeaking = (speaker, time) => {
-    const source = voiceSound(speaker.buffer, time, speaker.segments[0].rate)
+    const source = voiceSound(speaker.buffer, time, speaker.segments[0].rate, 1, false)
     speaker.isStarted = true
     busyUntil = time + speaker.duration
     speaker.segments.forEach((segment, index) => {
@@ -333,13 +337,14 @@ const startSpeaking = (speaker, time) => {
 // play the composer events that fall inside one beat of the bar
 const perform = (events, from, time, sixteenth) => {
     const singer = vocal
+    const safeBase = Math.max(Tone.now() + 0.005, time)
     events.forEach(event => {
         if (event.at >= from && event.at < from + 4) {
-            playEvent(ensemble, event, time + (event.at - from) * sixteenth, sixteenth, {
+            playEvent(ensemble, event, safeBase + (event.at - from) * sixteenth, sixteenth, {
                 isHeld: true,
                 held: heldChord,
                 singer,
-                onVoiceLayer: (layer, at) => voiceSound(layer.buffer, at, layer.rate, layer.level),
+                onVoiceLayer: (layer, at) => voiceSound(layer.buffer, at, layer.rate, layer.level, true),
                 onWord: (index, at) => announce(singer && singer.onWord && (() => singer.onWord(index)), at)
             })
         }
@@ -363,7 +368,7 @@ const onBeat = time => {
 
     // if the page froze for a while the clock tries to catch up by playing
     // every beat it missed at once. nobody wants to hear that
-    if (time < Tone.now() - 0.3) {
+    if (time < Tone.now() - 0.35) {
         return
     }
 
@@ -434,42 +439,17 @@ const onBeat = time => {
     }
 }
 
-// Real-time audio energy (0..1) for reactive visuals
-export const getAudioEnergy = () => {
-    if (!ensemble || !ensemble.effects.waveAnalyser || !ensemble.effects.fftAnalyser) {
-        return { level: 0, bass: 0, mid: 0, high: 0 }
-    }
-    const wave = ensemble.effects.waveAnalyser.getValue()
-    let sum = 0
-    for (let i = 0; i < wave.length; ++i) {
-        sum += wave[i] * wave[i]
-    }
-    const level = Math.min(1, Math.sqrt(sum / wave.length) * 3.2)
-
-    const fft = ensemble.effects.fftAnalyser.getValue()
-    const band = (from, to) => {
-        let total = 0
-        let count = 0
-        for (let i = from; i < Math.min(to, fft.length); ++i) {
-            total += Math.max(0, (fft[i] + 90) / 70)
-            count++
-        }
-        return count ? Math.min(1, total / count) : 0
-    }
-    return {
-        level,
-        bass: band(0, 6),
-        mid: band(6, 22),
-        high: band(22, 48)
-    }
-}
-
 // must be called from a click as browsers do not allow uninvited noise
 export const startAudio = async (callbacks = {}) => {
+    if (!contextReady) {
+        contextReady = true
+        // Playback latency hint + generous lookAhead prevent buffer underruns
+        Tone.setContext(new Tone.Context({ latencyHint: 'playback', lookAhead: 0.18 }))
+    }
     await Tone.start()
     listeners = callbacks
     if (!ensemble) {
-        ensemble = buildEnsemble({ offline: false })
+        ensemble = buildEnsemble()
         await ensemble.ready
     }
     const transport = Tone.getTransport()
@@ -542,11 +522,11 @@ export const toll = () => {
     if (!ensemble) {
         return
     }
-    const now = Tone.now()
+    const now = Tone.now() + 0.01
     const { instruments } = ensemble
-    instruments.bell.triggerAttackRelease([note(38), note(44)], 4.5, now, 0.92)
+    instruments.bell.triggerAttackRelease([note(38), note(44)], 3.6, now, 0.9)
     instruments.drums.loaded && instruments.drums.triggerAttack(KICK, now, 1)
-    instruments.timpani.triggerAttackRelease(note(38), 1.2, now, 0.85)
+    instruments.timpani.triggerAttackRelease(note(38), 1, now, 0.8)
 }
 
 const silence = () => {
