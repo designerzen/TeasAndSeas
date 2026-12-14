@@ -11,6 +11,7 @@ import { downloadMidi } from './midi'
 import { estimateWordSeconds } from './text'
 import { showPhrase, showWord, paintMood, clearMood, pulse, drawStrip, phraseAt, colourFor, startStage, stopStage, triggerImpact } from './visuals'
 import { showElement, hideElement, remember, recall, toCSS } from './utils'
+import { showContract, initContract } from './contract-view'
 
 // Settings
 // a breath between phrases and a longer one between sentences
@@ -541,6 +542,7 @@ const finish = async () => {
     elements.verdictWorstSection.hidden = !overall.worst.length
     elements.verdictBestSection.hidden = !overall.best.length
     showElement(elements.verdict)
+    showContract(analysis)
     elements.verdict.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
 
     await playEnding(overall)
@@ -568,6 +570,8 @@ const loadFile = async file => {
 
 // Create interactions ============================
 export const init = () => {
+
+    initContract()
 
     // Each group of presets gets a heading and a UL of presets in LI -> A
     const lists = {}

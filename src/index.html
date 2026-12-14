@@ -153,6 +153,17 @@
                 <button id="verdict-download" type="button">Download as MIDI</button>
                 <button id="another" type="button">Another contract</button>
             </div>
+            <div id="contract-section">
+                <h4>The whole contract</h4>
+                <ul id="contract-key"></ul>
+                <div class="contract-reader">
+                    <div id="contract-text" tabindex="0" role="region" aria-label="The whole contract, with significant terms highlighted"></div>
+                    <div class="contract-map" aria-hidden="true">
+                        <canvas id="contract-map" title="Map of the contract: click or drag to jump"></canvas>
+                    </div>
+                </div>
+            </div>
+
             <p class="disclaimer">This is a musical instrument, not a lawyer. Nothing here is legal advice.</p>
         </section>
 
