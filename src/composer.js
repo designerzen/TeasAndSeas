@@ -7,6 +7,7 @@
 
 import { countSyllables } from './text'
 import { orchestrate } from './orchestra'
+import { percussionFor } from './percussion'
 
 export const SIXTEENTHS = 16
 
@@ -135,15 +136,6 @@ const chordTones = (mode, tonic, root, emotion) => {
     const { colour, add = [] } = EMOTIONS[emotion]
     const bottom = degreeToMidi(mode, root, tonic)
     return [...colour.map(step => degreeToMidi(mode, root + step, tonic)), ...add.map(semitones => bottom + semitones)]
-}
-
-// a small deterministic random number so that the same contract
-// always plays the same song
-const chance = seed => {
-    let t = (seed + 0x6D2B79F5) | 0
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
 
 // Seeded PRNG stream adapted from Inclusive City's MusicRandom.
@@ -523,21 +515,6 @@ export const composeMelody = phrase => {
     return notes
 }
 
-const DRUMS = {
-    [FEEL_DOOM]: { kick: [[0, 1], [10, 0.5], [15, 0.4]], snare: [[8, 1]], hat: [] },
-    [FEEL_TENSE]: {
-        kick: [[0, 1], [3, 0.7], [6, 0.8], [10, 0.9], [13, 0.6]],
-        snare: [[4, 0.9], [12, 0.9]],
-        hat: [...Array(16)].map((_, i) => [i, i % 2 ? 0.25 : 0.5])
-    },
-    [FEEL_BRIGHT]: {
-        kick: [[0, 0.9], [8, 0.8], [10, 0.5]],
-        snare: [[4, 0.6], [12, 0.6]],
-        hat: [...Array(8)].map((_, i) => [i * 2, i % 2 ? 0.5 : 0.3])
-    },
-    [FEEL_CALM]: { kick: [[0, 0.6]], snare: [], hat: [[4, 0.25], [12, 0.25]] }
-}
-
 // Keep the full harmony in the score. Where the violas already sustain
 // a pitch, let them carry it alone instead of allocating another synth.
 const addOrchestra = (events, options) => {
@@ -690,20 +667,6 @@ export const composeBar = ({ bar, phraseBar = 0, mood, melody = [], melodyCursor
             }
     }
 
-    // DRUMS : with cellular-automaton ghost notes and four-bar turnarounds
-    const intimate = emotion === 'sad' || (emotion === 'calm' && bar % 4 < 2)
-    const drums = intimate || (form.role === 'contrast' && !isDoom) ? {} : DRUMS[feel]
-    Object.keys(drums).forEach(drum => {
-        drums[drum].forEach(([at, velocity]) => add(drum, 0, at, 1, velocity))
-    })
-    if (drums.kick && feel !== FEEL_CALM && chance(bar * 7 + 3) > 0.6) {
-        add('kick', 0, 14, 1, 0.4)
-    }
-    if (drums.snare && bar % 4 === 3 && feel !== FEEL_DOOM && feel !== FEEL_CALM) {
-        add('snare', 0, 14, 1, 0.5)
-        add('snare', 0, 15, 1, 0.7)
-    }
-
     // the bell tolls as each exploitative phrase begins, and echoes every two bars in deep doom
     if (isDoom && phraseBar === 0) {
         add('bell', tonic - 12, 0, 16, 1)
@@ -789,14 +752,18 @@ export const composeBar = ({ bar, phraseBar = 0, mood, melody = [], melodyCursor
         }
     }
 
+    events.push(...percussionFor({
+        emotion, bar, form: form.role, pivot: isPivot, severity: mood.severity,
+        lead: events.filter(event => event.word !== undefined)
+            .map(event => ({ at: event.at, accent: melody[event.word].accent }))
+    }))
     addOrchestra(events, { emotion, bar, form: form.role })
+    const intimate = emotion === 'sad' || (emotion === 'calm' && bar % 4 < 2)
     // Make room for the orchestra and narration in the electronic rhythm bed.
     events.forEach(event => {
         if (event.track === 'pad') event.velocity *= isDoom ? 0.32 : 0.42
         if (event.track === 'arp') event.velocity *= form.role === 'contrast' ? 0.25 : 0.5
         if (event.track === 'bass') event.velocity *= intimate ? 0.42 : 0.78
-        if (event.track === 'kick') event.velocity *= 0.74
-        if (event.track === 'hat' || event.track === 'snare') event.velocity *= 0.55
     })
     return { events, mode, feel, emotion, form: form.role, key: mood.key || 0, bpm: tempoFor(mood), chord }
 }
@@ -819,7 +786,8 @@ export const composeEnding = overall => {
         ;[0, 10, 20].forEach((at, index) => {
             add('bell', ROOT - 12, at, 12, 1 - index * 0.25)
             add('bell', ROOT - 6, at, 12, 0.7 - index * 0.2)
-            add('kick', 0, at, 1, 1)
+            add('granCassa', 35, at, 1, 0.94 - index * 0.16)
+            if (index === 2) add('gong', 52, at, 1, 0.7)
         })
         ;[[1, 0, 10], [0, 10, 10], [-3, 20, 12]].forEach(([degree, at, length]) => {
             add('them', degreeToMidi(MODES[0], degree, ROOT), at, length, 0.65)
@@ -833,6 +801,7 @@ export const composeEnding = overall => {
         add('bass', ROOT - 24, 0, 32, 0.6)
         add('you', degreeToMidi(mode, 1, ROOT + 24), 0, 8, 0.35)
         add('you', degreeToMidi(mode, 3, ROOT + 24), 8, 24, 0.4)
+        ;[2, 6, 10].forEach((at, i) => add('wood', 77, at, 1, 0.46 - i * 0.11))
         return finish('uncertain', mode, 86)
     }
 
@@ -851,8 +820,10 @@ export const composeEnding = overall => {
             tones.forEach(midi => add('pad', midi, at, length, 0.45))
         }
         add('bass', degreeToMidi(mode, chord, ROOT - 24), at, length, 0.8)
-        add('kick', 0, at, 1, 0.8)
+        add('kick', 36, at, 1, 0.64)
     })
+    ;[12, 13, 14, 15].forEach((at, i) => add(i < 2 ? 'tom' : 'floorTom', i < 2 ? 47 : 41, at, 1, 0.26 + i * 0.1))
+    add('cymbal', 49, 16, 1, 0.64)
     ;[0, 2, 4, 7].forEach((degree, index) => {
         add('you', degreeToMidi(mode, degree, ROOT + 24), 16 + index * 2, 8, 0.6)
         add('arp', degreeToMidi(mode, degree + 2, ROOT + 12), 16 + index * 2, 4, 0.35)

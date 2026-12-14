@@ -6,6 +6,7 @@ import * as Tone from 'tone'
 import { composeBar, composeEnding, keyName, tonicFor, SIXTEENTHS, FEEL_DOOM } from './composer'
 import { TIMBRES, ORCHESTRA } from './timbres'
 import { createBows } from './strings'
+import { createDrumKit } from './drum-kit'
 import { pianoSamples, PIANO_NOTES, PIANO_SAMPLE_RATE } from './piano'
 import snareFile from './assets/snare.wav'
 import kickFile from './assets/kick.wav'
@@ -87,6 +88,7 @@ export const buildEnsemble = () => {
 
     // Electronic band bus : closes like a door as terms worsen
     const filter = new Tone.Filter(8000, 'lowpass')
+    const kit = createDrumKit(filter)
     filter.connect(master)
     filter.connect(bandSend)
     const grit = new Tone.Distortion({ distortion: 0.5, wet: 0 }).connect(filter)
@@ -192,25 +194,20 @@ export const buildEnsemble = () => {
             }
         }).connect(orchestralEQ),
 
-        // a sampler rather than players so that each hit can have its own weight
-        drums: new Tone.Sampler({ urls: { [KICK]: kickFile, [SNARE]: snareFile }, volume: -6 }).connect(filter),
-
-        hat: new Tone.NoiseSynth({
-            noise: { type: 'white' },
-            envelope: { attack: 0.001, decay: 0.05, sustain: 0 },
-            volume: -22
-        }).connect(new Tone.Filter(7000, 'highpass').connect(filter))
+        // Basic fallback for browsers unable to decode the FLAC bank.
+        drums: new Tone.Sampler({ urls: { [KICK]: kickFile, [SNARE]: snareFile }, volume: -10 }).connect(filter)
     }
 
     const ready = Promise.all([
         bows.ready,
+        kit.ready,
         Tone.loaded(),
         hall.ready
     ]).catch(error => {
         console.warn('Some sounds failed to load', error)
     })
 
-    return { instruments, effects, bows, dressed: null, ready }
+    return { instruments, effects, bows, kit, dressed: null, ready }
 }
 
 // a change of heart changes the instruments. done at the top of a bar
@@ -260,14 +257,19 @@ export const colourEnsemble = (effects, current, seconds = 0.8, atTime) => {
 export const playEvent = (state, event, at, sixteenth, { isHeld = true, held = null, singer = null, onVoiceLayer = null, onWord = null } = {}) => {
     const { instruments } = state
     const offset = Math.max(0, at + humanise(event, sixteenth))
+    if (state.kit.play(event, offset)) return
     const length = Math.max(0.05, event.length * sixteenth * 0.92)
     const bowed = ['strings', 'violin', 'cello', 'spiccato'].includes(event.track)
     if (bowed && state.bows.play(event, offset, event.length * sixteenth)) return
     const instrument = instruments[event.track === 'violin' ? 'strings' : event.track]
-    if (!instrument && event.track !== 'kick' && event.track !== 'snare') {
+    if (!instrument) {
+        const { drums } = instruments
+        const low = ['kick', 'granCassa', 'frame', 'floorTom'].includes(event.track)
+        if (drums.loaded && (low || event.track === 'snare' || event.track === 'rim')) {
+            drums.triggerAttack(low ? KICK : SNARE, at, event.velocity * (low ? 1 : 0.6))
+        }
         return
     }
-    const { drums } = instruments
     switch (event.track) {
         case 'pad':
             if (event.bowed) return
@@ -278,13 +280,6 @@ export const playEvent = (state, event, at, sixteenth, { isHeld = true, held = n
             } else {
                 instrument.triggerAttackRelease(note(event.midi), length, offset, event.velocity)
             }
-            break
-        case 'kick':
-        case 'snare':
-            drums.loaded && drums.triggerAttack(event.track === 'kick' ? KICK : SNARE, at, event.velocity * (event.track === 'kick' ? 1 : 0.6))
-            break
-        case 'hat':
-            instrument.triggerAttackRelease(0.05, at, event.velocity)
             break
         case 'bell':
             instrument.triggerAttackRelease(note(event.midi), 3.6, at, event.velocity)
@@ -521,17 +516,17 @@ export const hush = () => {
     sounding.slice().forEach(source => source.stop())
 }
 
-// something dreadful was just said out loud
+// Leave the heartbeat alone. A low tuned stroke marks the trigger word.
+export const playImpact = (state, root, at) => {
+    state.instruments.bell.triggerAttackRelease([note(root), note(root + 6)], 3.6, at, 0.9)
+    playEvent(state, { track: 'timpani', midi: root + 12, at: 0, length: 4, velocity: 0.76 }, at, 0.25)
+}
+
 export const toll = () => {
     if (!ensemble) {
         return
     }
-    const now = Tone.now() + 0.01
-    const { instruments } = ensemble
-    const root = tonicFor(mood) - 12
-    instruments.bell.triggerAttackRelease([note(root), note(root + 6)], 3.6, now, 0.9)
-    instruments.drums.loaded && instruments.drums.triggerAttack(KICK, now, 1)
-    instruments.timpani.triggerAttackRelease(note(root), 1, now, 0.8)
+    playImpact(ensemble, tonicFor(mood) - 12, Tone.now() + 0.01)
 }
 
 const silence = () => {
@@ -541,6 +536,8 @@ const silence = () => {
     heldChord = []
     const { instruments } = ensemble
     ensemble.bows.release(Tone.immediate(), 0.06)
+    ensemble.kit.silence(Tone.immediate())
+    instruments.drums.releaseAll()
     ;['pad', 'arp', 'you', 'them', 'bell', 'strings', 'spiccato', 'cello', 'horns', 'choir', 'piano', 'timpani']
         .forEach(name => instruments[name].releaseAll())
     instruments.sub.triggerRelease()

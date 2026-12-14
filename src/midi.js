@@ -5,6 +5,7 @@
 import { composeBar, composeMelody, composeEnding, blendMood, SIXTEENTHS } from './composer'
 import { estimateWordSeconds } from './text'
 import { TIMBRES } from './timbres'
+import { DRUM_NOTES } from './percussion'
 
 const TICKS_PER_BEAT = 480
 const TICKS_PER_SIXTEENTH = TICKS_PER_BEAT / 4
@@ -28,7 +29,6 @@ const TRACKS = {
     timpani: { name: 'Timpani', channel: 12, program: 47 },
     drums: { name: 'Drums', channel: 9 }
 }
-const DRUM_NOTES = { kick: 36, snare: 38, hat: 42 }
 
 // how many bars does it take to say this phrase at this tempo?
 export const barsFor = (phrase, bpm) => {

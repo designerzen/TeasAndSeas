@@ -1,0 +1,19 @@
+{
+    "kick": {"start":0,"duration":0.46,"takes":["bdrum_muted_mf_1","bdrum_muted_mp_1"]},
+    "granCassa": {"start":0.92,"duration":1.65,"takes":["bdrum3_fff_1","bdrum_f_1"]},
+    "frame": {"start":4.22,"duration":0.42,"takes":["EthnicLargeHand_hit_mp_1","EthnicLargeHand_hit_mp_2"]},
+    "conga": {"start":5.06,"duration":0.44,"takes":["ethnicLowOpen_hit_mp_1","ethnicLowOpen_hit_mp_2"]},
+    "slap": {"start":5.94,"duration":0.36,"takes":["ethnicHighOpen_hit_f_1","ethnicHighOpen_hit_f_2"]},
+    "snare": {"start":6.66,"duration":0.38,"takes":["snare1_mp_1","snare1_mp_2","snare1_f_1","snare1_f_2"]},
+    "rim": {"start":8.18,"duration":0.21,"takes":["snare1_click","snare1_click2"]},
+    "tom": {"start":8.6,"duration":0.49,"takes":["tenorH_mf_1","tenorH_mf_2"]},
+    "floorTom": {"start":9.58,"duration":0.63,"takes":["tenor_mf_1","tenor_mf_2"]},
+    "wood": {"start":10.84,"duration":0.27,"takes":["slitdrum0_mp_1","slitdrum0_mp_2"]},
+    "clave": {"start":11.38,"duration":0.21,"takes":["claves_mf","claves_mp"]},
+    "shaker": {"start":11.8,"duration":0.18,"takes":["shake1","shake2","shake3","shake4"]},
+    "tambourine": {"start":12.52,"duration":0.32,"takes":["tambourine_down_2","tambourine_Down","tambourine_up_2","tambourine_up"]},
+    "cymbal": {"start":13.8,"duration":2,"takes":["susp_hit_softmall_mp"]},
+    "triangle": {"start":15.8,"duration":1.25,"takes":["triangle1_hit_mp"]},
+    "gong": {"start":17.05,"duration":3,"takes":["gong_hit_mf"]},
+    "timpani": {"start":20.05,"duration":1.65,"takes":["Timpani1_Hit_v3_rr1_Sum","Timpani2_Hit_v3_rr1_Sum","Timpani4_Hit_v3_rr1_Sum"]}
+}

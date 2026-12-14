@@ -16,7 +16,7 @@ import {
     getFirstEncodableAudioCodec
 } from 'mediabunny'
 import { composeBar, composeMelody, composeEnding, blendMood, tonicFor, SIXTEENTHS, FEEL_DOOM } from './composer'
-import { buildEnsemble, dressEnsemble, colourEnsemble, playEvent } from './audio'
+import { buildEnsemble, dressEnsemble, colourEnsemble, playEvent, playImpact } from './audio'
 import { barsFor } from './midi'
 import { estimateWordSeconds } from './text'
 import { drawVideoFrame } from './stage-renderer'
@@ -314,12 +314,7 @@ export const renderOfflineAudio = async (timeline, { voicePerformances = null, s
         }
 
         // Schedule trigger-word bells & timpani impacts
-        timeline.impacts.forEach(impact => {
-            const bellHz1 = Tone.Frequency(impact.root, 'midi').toFrequency()
-            const bellHz2 = Tone.Frequency(impact.root + 6, 'midi').toFrequency()
-            state.instruments.bell.triggerAttackRelease([bellHz1, bellHz2], 4.5, impact.time, 0.9)
-            state.instruments.timpani.triggerAttackRelease(bellHz1, 1.2, impact.time, 0.85)
-        })
+        timeline.impacts.forEach(impact => playImpact(state, impact.root, impact.time))
 
         // Schedule closing cadence
         scheduleBar(timeline.ending)

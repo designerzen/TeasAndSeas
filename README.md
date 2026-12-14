@@ -74,7 +74,7 @@ Research references for the design and future expert evaluation:
 | Valence | Mode, from darkest to brightest: Locrian, Phrygian, Aeolian, Dorian, Mixolydian, Ionian, Lydian |
 | Severity | Tempo, drum pattern, distortion, reverb and a closing filter |
 | Emotion | Valence and severity together make one of seven emotions, each with its own key, chord colour, chord sequence, voice-leading, arpeggio, bassline and band timbre (see below) |
-| Doom | 60 bpm half-time drums, a sub drone with a tritone undertow, a cluster chord and a tolling bell |
+| Doom | Paired bass drum and low tom strikes at 60 bpm, a sub drone with a tritone undertow, a cluster chord and a tolling bell |
 | "Provided that..." | A chord borrowed from the minor, the flattened sixth, with a suspension that sinks onto its third |
 | Who benefits | *You* are a high bell-like voice, *they* are low brass. Whoever is winning carries the tune, with duet harmonies on accented words and a contextual countermelody answering in the rests |
 | The words | The melody: syllables and charge set the rhythm, good words leap in thirds, fourths and fifths with gap-fill recovery, bad words sigh downward in *pianto* steps, and phrase endings resolve with authentic, half or Phrygian cadences |
@@ -93,7 +93,21 @@ Research references for the design and future expert evaluation:
 
 The key only changes when the feeling changes between bright and troubled, or lifts into celebration. Calm passes on whatever key it finds, so shades of the same feeling do not keep shifting the ground. A new key starts on its own key note. Chords are voiced around a centre note so that each moves to the next by step rather than in parallel, and the bass walks into the next chord from a semitone below when things are bright. Section form (`musicForm`), contextual countermelodies that leave room around lead attacks (`complementaryNotes`), Markov-guided evolutionary motif development (`developMotif`), rule-150 cellular-automaton rhythm grids (`nextMusicCells`), transposition-invariant motif memory (`motifShape`, `motifSimilarity`, `restateMotif`) and the key, chord and timbre rules are adapted from the generative music documentation of [Inclusive City](https://github.com/designerzen/inclusive-city). They are choices made for this song, not universal rules about how keys feel. Instrument sounds are in `src/timbres.js`, and the MIDI file changes instrument with them.
 
-The first violins rise over descending cellos for favourable clauses. Sad phrases reverse that motion and drop the drums. Uncertainty introduces a trembling viola answer, and doom brings the tremolo forward over low cellos. The inner strings take notes from the synth pad, including suspensions that resolve halfway through a bar. Quieter passages leave space for piano and cello. The MIDI file includes separate parts for first violins, sustained strings, tremolo, short bows, cello and choir.
+The first violins rise over descending cellos for favourable clauses. Sad phrases reverse that motion over a slowing drum figure. Uncertainty introduces a trembling viola answer, and doom brings the tremolo forward over low cellos. The inner strings take notes from the synth pad, including suspensions that resolve halfway through a bar. Quieter passages leave space for piano and cello. The MIDI file includes separate parts for first violins, sustained strings, tremolo, short bows, cello and choir.
+
+The [percussion score](src/percussion.js) uses four-bar patterns. A dot is a rest and each digit gives the strength of a stroke. The second four bars exchange upper parts and leave a gap where the first four had a fill. Important words can interrupt a pickup or cue a hand-drum answer. A qualification such as “provided that” breaks the pulse until the harmony resolves.
+
+| Mood | Listen for |
+| --- | --- |
+| Calm | Quiet hand drums, wood and shakers with space around the piano |
+| Happy | A lilting offbeat, congas and a rim backbeat |
+| Celebrating | A two-bar clave, answering hands, tambourine and rolling toms |
+| Uncertain | A wooden ticking sound that skips a beat and tries to catch up |
+| Sad | A late second footfall and a fading echo |
+| Frustrated | Bass drum accents grouped 5 + 5 + 6 against four beats, with early snare hits |
+| Doom | A pair of low impacts, a ringing gong and a long wait |
+
+The [percussion player](src/drum-kit.js) shares a 622 KB mono FLAC bank between live playback and exports. [The sample index](src/assets/percussion.json) lists original takes from [VSCO 1 Percussion](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/VSCO%201%20Percussion) and [VSCO 2 timpani](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Percussion/Timpani) in the [CC0 community library](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE). The recordings were trimmed, levelled, faded and resampled to 32 kHz. Repeated hits alternate takes where available. MIDI uses General MIDI percussion on channel 10 and a separate pitched timpani part.
 
 Live playback and media exports share [a local string bank](src/assets/strings.flac) (1.8 MB) and [the bow envelopes and tuning](src/strings.js). The bank contains 28 excerpts from [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings) ([CC0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE)). The cello, viola and violin sustains, viola tremolos and violin spiccato were trimmed, levelled and converted to mono at 24 kHz. Sustains loop with a crossfade. The app uses synthesised strings if loading or decoding fails. The piano is synthesised locally.
 

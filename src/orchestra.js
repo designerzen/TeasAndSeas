@@ -178,10 +178,9 @@ export const orchestrate = ({ events, emotion, bar = 0, form = 'statement', leng
             pitches.forEach(midi => add('horns', register(midi, dark ? 36 : 48), at,
                 Math.min(8, changeAfter(at) - at), (dark ? 0.35 : 0.38) * swell))
             const drum = register(rootAt(start), 40)
-            add('timpani', drum, start, 3, 0.48 * swell)
-            if (!ending && (driving || dark)) {
-                ;[12, 14, 15].forEach((offset, i) => add('timpani', drum, start + offset, 1, (0.22 + i * 0.09) * swell))
-            }
+            // Let the kit play the pickups. The kettle drum answers at
+            // the crest, leaving silence between the heavy doom strokes.
+            if (!dark || ending || bar % 2 === 0) add('timpani', drum, start, 3, 0.48 * swell)
         }
     }
     return result
