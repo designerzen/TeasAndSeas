@@ -31,6 +31,12 @@ const speaker = createWorker => async onProgress => {
 
 export const VOICES = [
     {
+        id: 'chimera',
+        name: 'Chimera, the modelled throat',
+        style: 'sung',
+        load: singer('chimera')
+    },
+    {
         id: 'sam',
         name: 'SAM, the 1982 robot',
         style: 'sung',

@@ -116,11 +116,11 @@ Live playback and media exports share [a local string bank](src/assets/strings.f
 ### 4. Performing
 `src/visuals.js` lights the words up, colours the room to match the mood and draws the map of the whole contract, which is also the seek bar.
 
-The narrator is chosen from the voice menu. There are three kinds:
+The narrator is chosen with the radio buttons in the menu. Chimera is selected to begin with, and the browser's own voices (the original narrator) share one button with a menu of their own. There are three kinds:
 
 | Kind | Voices | What happens |
 |---|---|---|
-| Sings the tune | SAM (the talking computer of 1982), eSpeak | Every word is rendered on its note of the melody and squeezed or stretched to fill that note, so the words land on the beat. The best words get a harmony above and the worst a shadow below |
+| Sings the tune | Chimera (a physical model of a throat), SAM (the talking computer of 1982), eSpeak | Every word is rendered on its note of the melody and squeezed or stretched to fill that note, so the words land on the beat. The best words get a harmony above and the worst a shadow below |
 | Speaks in key | Kokoro, Piper | The phrase is spoken naturally, starting on a beat, with each word nudged to the nearest note of the home chord |
 | Just speaks | Whatever the browser has | The browser plays these itself, so the band cannot hear them and follows along instead |
 
@@ -132,6 +132,7 @@ Things to know about the voices:
 
 - Kokoro (about 330MB with a graphics card, 90MB without) and Piper (about 120MB) download their models from Hugging Face the first time they are chosen. Without WebGPU, Kokoro takes several times longer to say a phrase than the phrase lasts, so the band vamps in between.
 - The natural voices do not say where each word is, so the karaoke timing for them is an estimate lined up with the pauses.
+- Chimera is [chimera-vocal-synth](https://github.com/jamesondh/chimera-vocal-synth) by jamesondh (MIT). Its Rust engine is built to a 1.4MB WebAssembly module in `src/assets/chimera.wasm`, with the CMU Pronouncing Dictionary beside it (both licences are in `src/assets`). Rebuild the module with `cargo build -p chimera-wasm --release --target wasm32-unknown-unknown` in a checkout of that repository. Words are sung offline, one at a time, so a long contract takes a moment to prepare ahead of the band.
 - eSpeak is licensed under the GPL, and SAM is reverse engineered abandonware with no licence at all. Take both into account before distributing a build.
 
 Space pauses, the arrow keys skip between phrases and escape goes back to the list.

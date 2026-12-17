@@ -983,6 +983,30 @@ button,
   @extend %visually-hide;
 }
 
+// the narrators, one radio button each
+.voices{
+  display:flex;
+  flex-wrap:wrap;
+  gap:0 $padding;
+  margin:0;
+  padding:0;
+  border:0;
+
+  legend{
+    @extend %visually-hide;
+  }
+
+  label{
+    display:inline-flex;
+    align-items:center;
+    gap:$padding*0.5;
+  }
+
+  input[type=radio]{
+    accent-color:var(--accent);
+  }
+}
+
 
 // KEYFRAMES ==========================
 

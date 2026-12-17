@@ -25,6 +25,38 @@ const MAX_CHARACTERS = 2000000
 // how the voices that come with the browser are told apart from our own
 const BROWSER_VOICE = 'browser:'
 
+// The narrator is a set of radio buttons. The voices of the browser share
+// one button, with a menu of their own to say which of them to use
+const voiceRadio = id => [...elements.voice.querySelectorAll('input[name=voice]')].find(radio => radio.value === id)
+const browserMenu = () => elements.voice.querySelector('select')
+
+// the id of the narrator that is chosen right now ('' if nothing is)
+const currentVoice = () => {
+    const radio = elements.voice.querySelector('input[name=voice]:checked')
+    if (!radio) {
+        return ''
+    }
+    return radio.value === BROWSER_VOICE ? (browserMenu() ? BROWSER_VOICE + browserMenu().value : '') : radio.value
+}
+
+// returns true if there was such a narrator to choose
+const chooseVoice = id => {
+    const isBrowser = id.startsWith(BROWSER_VOICE)
+    const radio = voiceRadio(isBrowser ? BROWSER_VOICE : id)
+    if (!radio) {
+        return false
+    }
+    if (isBrowser) {
+        const menu = browserMenu()
+        menu.value = id.slice(BROWSER_VOICE.length)
+        if (menu.value !== id.slice(BROWSER_VOICE.length)) {
+            return false
+        }
+    }
+    radio.checked = true
+    return true
+}
+
 // holder of data
 let analysis
 let name = 'contract'
@@ -83,7 +115,7 @@ const setExportBusy = busy => {
 
 // Prepare buffer-based narration for offline audio/video export when enabled
 const renderExportVoices = async (signal, onStatus) => {
-    const voiceId = elements.voice.value
+    const voiceId = currentVoice()
     if (!elements.narration.checked || !findVoice(voiceId)) {
         return null
     }
@@ -265,7 +297,7 @@ const narrate = index => {
         rate: pace(phrase),
         // good news is delivered brightly. doom comes from the basement
         pitch: phrase.doom ? 0.55 : 1 + mood.valence * 0.25,
-        voice: elements.voice.value.replace(BROWSER_VOICE, ''),
+        voice: currentVoice().replace(BROWSER_VOICE, ''),
         silent: !elements.narration.checked,
         onWord: wordIndex => current === take && reach(phrase, wordIndex),
         onEnd: () => {
@@ -368,7 +400,7 @@ const playPhrase = index => {
         return finish()
     }
     upcoming = index
-    const voiceId = elements.voice.value
+    const voiceId = currentVoice()
     if (!elements.narration.checked || !findVoice(voiceId)) {
         return narrate(index)
     }
@@ -388,9 +420,9 @@ const fetchVoice = async voiceId => {
 }
 
 const selectBrowserVoice = () => {
-    const option = [...elements.voice.options].find(option => option.value.startsWith(BROWSER_VOICE))
-    if (option) {
-        elements.voice.value = option.value
+    const menu = browserMenu()
+    if (menu && menu.options.length) {
+        chooseVoice(BROWSER_VOICE + menu.options[0].value)
     } else {
         elements.narration.checked = false
     }
@@ -725,8 +757,8 @@ export const init = () => {
         isPlaying && !isPaused && seek(position)
     })
     elements.voice.addEventListener('change', async () => {
-        const voiceId = elements.voice.value
-        remember('voice', voiceId)
+        const voiceId = currentVoice()
+        remember('narrator', voiceId)
         forgetStudies()
         if (findVoice(voiceId)) {
             // start the download now rather than at the next phrase
@@ -737,36 +769,48 @@ export const init = () => {
             }
         }
         // pick the phrase up again in the new voice
-        elements.voice.value === voiceId && isPlaying && !isPaused && seek(position)
+        currentVoice() === voiceId && isPlaying && !isPaused && seek(position)
     })
 
     // the narrators : ours go through the band, the browser's own cannot
-    const addVoices = (label, voices) => {
-        if (!voices.length) {
-            return
-        }
-        const group = document.createElement('optgroup')
-        group.label = label
-        voices.forEach(({ id, name }) => {
-            const option = document.createElement('option')
-            option.value = id
-            option.textContent = name
-            group.appendChild(option)
-        })
-        elements.voice.appendChild(group)
+    const addVoice = (id, name, style) => {
+        const label = document.createElement('label')
+        const radio = document.createElement('input')
+        radio.type = 'radio'
+        radio.name = 'voice'
+        radio.value = id
+        label.append(radio, ` ${name}`)
+        label.title = style
+        elements.voice.appendChild(label)
+        return label
     }
 
+    const STYLES = { sung: 'Sings the tune', spoken: 'Speaks in key' }
+    VOICES.forEach(voice => addVoice(voice.id, voice.name, STYLES[voice.style]))
+    // the first of ours is the one that is heard unless somebody says otherwise
+    chooseVoice(recall('narrator', VOICES[0].id)) || chooseVoice(VOICES[0].id)
+
     onVoicesReady(voices => {
-        const chosen = elements.voice.value || recall('voice', VOICES[0].id)
-        elements.voice.replaceChildren()
-        addVoices('Sings the tune', VOICES.filter(voice => voice.style === 'sung'))
-        addVoices('Speaks in key', VOICES.filter(voice => voice.style === 'spoken'))
-        addVoices('Just speaks', voices.map(voice => ({ id: BROWSER_VOICE + voice.name, name: voice.name })))
-        elements.voice.value = chosen
-        // a voice from another computer may not exist on this one
-        if (elements.voice.value !== chosen) {
-            elements.voice.value = VOICES[0].id
+        elements.voice.querySelectorAll('.browser').forEach(label => label.remove())
+        if (voices.length) {
+            const label = addVoice(BROWSER_VOICE, 'Just speaks, the original', 'Just speaks')
+            label.classList.add('browser')
+            const menu = document.createElement('select')
+            menu.setAttribute('aria-label', 'Browser voice')
+            voices.forEach(({ name }) => {
+                const option = document.createElement('option')
+                option.value = option.textContent = name
+                menu.appendChild(option)
+            })
+            // choosing one of its voices means choosing the button too
+            menu.addEventListener('change', () => {
+                label.querySelector('input').checked = true
+            })
+            label.appendChild(menu)
         }
+        // every change is remembered, so this is also the one chosen a moment ago.
+        // a voice from another computer may not exist on this one
+        chooseVoice(recall('narrator', VOICES[0].id)) || chooseVoice(VOICES[0].id)
     })
 
     /////////////////////////////////////////////////////////////////////////////////////

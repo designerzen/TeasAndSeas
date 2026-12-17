@@ -6,7 +6,8 @@ import { arrangeSung } from '../singer'
 
 const VOICES = {
     sam: async () => (await import('./sam')).create(),
-    espeak: async () => (await import('./espeak')).create()
+    espeak: async () => (await import('./espeak')).create(),
+    chimera: async () => (await import('./chimera')).create()
 }
 
 let voice

@@ -111,8 +111,9 @@
                     <label>Music <input type="range" id="volume" min="0" max="1" step="0.01" value="0.7"></label>
                     <label>Pace <input type="range" id="rate" min="0.6" max="1.8" step="0.05" value="1"></label>
                     <label class="check"><input type="checkbox" id="narration" checked> Voice</label>
-                    <label class="vi" for="voice">Narrator</label>
-                    <select id="voice"></select>
+                    <fieldset id="voice" class="voices">
+                        <legend>Narrator</legend>
+                    </fieldset>
 
                     <button id="export-video" type="button">Export Video (MP4)</button>
                     <button id="export-audio" type="button">Export Audio (WAV)</button>
